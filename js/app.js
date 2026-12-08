@@ -381,7 +381,7 @@
       localStorage.setItem("tn-board-name", mine.username);
       await B.push(mine.username, await myStats());
       hall.mine = { ...mine, ...(await myStats()) };
-      hall.scouts = await B.list();
+      hall.scouts = (await B.list()).concat(TN.seed.fakeScouts());
       hall.open = null;
       hallBoard();
     } catch (e) {
@@ -2618,6 +2618,19 @@
     }
     document.querySelectorAll(".ver-hit").forEach((b) => b.addEventListener("click", checkForUpdate));
     $("update-btn").addEventListener("click", () => { setDrawer(false); checkForUpdate(); });
+    $("seed-btn").addEventListener("click", async () => {
+      setDrawer(false);
+      if (prompt("Password") !== "admin") return;
+      toast(await TN.seed.seed(db, state));
+      await renderAreas();
+    });
+    $("unseed-btn").addEventListener("click", async () => {
+      setDrawer(false);
+      if (!confirm("Remove the demo data?")) return;
+      await TN.seed.remove(db, state);
+      await renderAreas();
+      toast("Demo data removed.");
+    });
     $("hall-open").addEventListener("click", () => { setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
     $("hall-back").addEventListener("click", () => { show("areas"); });
     $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); toast("Signed out of Google."); });

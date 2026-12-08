@@ -9,7 +9,11 @@ service cloud.firestore {
     // A scout's trip plan: the scout writes their own; the scout and managers can read it.
     match /plans/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || isManager());
-      allow create, update: if request.auth != null && request.auth.uid == uid;
+      // The scout can't choose their own zone; only a manager assigns one.
+      allow create: if request.auth != null && request.auth.uid == uid && !('assignedZone' in request.resource.data);
+      allow update: if request.auth != null && request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedZone', 'assignedAt']);
+      allow update: if isManager() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedZone', 'assignedAt']);
       allow delete: if false;
     }
     // Zones: managers only.

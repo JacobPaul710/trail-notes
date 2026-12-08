@@ -517,8 +517,7 @@
       const mine = (await TN.zones.getMyPlan()) || {};
       const box = $("plan-body");
       const [lz, zip] = field("Where you start (ZIP code)", "text", mine.zip, "97201"); zip.maxLength = 5; zip.inputMode = "numeric";
-      const [lm, mi] = field("Farthest you'll drive one way (miles)", "number", mine.maxMiles || "", "150");
-      const [lh, hr] = field("Longest you'll drive one way (hours)", "number", mine.maxHours || "", "3");
+      const [lh, hr] = field("How far you'll drive from there (hours, one way)", "number", mine.maxHours || "", "3");
       const [ld, dy] = field("Days you can work", "number", mine.days || "", "5");
       const msg = el("p", "plan-sub");
       const save = el("button", "btn-primary", "Save my plan"); save.type = "button";
@@ -526,14 +525,15 @@
         msg.textContent = "";
         if (!/^\d{5}$/.test(zip.value.trim())) { msg.textContent = "Enter a 5-digit ZIP code."; return; }
         if (!(num(dy.value) > 0)) { msg.textContent = "Enter how many days you can work."; return; }
+        if (!(num(hr.value) > 0)) { msg.textContent = "Enter how many hours you'll drive."; return; }
         save.disabled = true;
         try {
-          await TN.zones.savePlan({ username: localStorage.getItem("tn-board-name") || "Scout", zip: zip.value.trim(), maxMiles: num(mi.value), maxHours: num(hr.value), days: num(dy.value) });
+          await TN.zones.savePlan({ username: localStorage.getItem("tn-board-name") || "Scout", zip: zip.value.trim(), maxHours: num(hr.value), days: num(dy.value) });
           msg.textContent = "Saved. Your manager can see it.";
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }
         save.disabled = false;
       });
-      const card = el("div", "plan-card"); card.append(el("h3", "", "Your trip plan"), lz, lm, lh, ld, save, msg);
+      const card = el("div", "plan-card"); card.append(el("h3", "", "Your trip plan"), lz, ld, lh, save, msg);
       box.replaceChildren(el("h2", "", "Plan a trip"), el("p", "plan-sub", "Fill this in at home with signal. Your manager uses it to pick zones that suit you."), card);
     } catch (e) { planMsg("plan", e.message || "Something went wrong.", "Try again", renderPlan); }
   }
@@ -576,7 +576,7 @@
         p.pt = await Z.geocode(p.zip);
         const fits = p.pt ? Z.match(p, zones) : [];
         const row = el("div", "plan-row"); const t = el("span", "", p.username || "Scout");
-        t.append(el("small", "", `From ${p.pt ? p.pt.label : "ZIP " + p.zip} · up to ${p.maxMiles || "any"} mi / ${p.maxHours || "any"} h one way · ${p.days} days`));
+        t.append(el("small", "", `From ${p.pt ? p.pt.label : "ZIP " + p.zip} · up to ${p.maxHours || "any"} h one way · ${p.days} days`));
         t.append(el("small", "", fits.length ? `Suits: ${fits.map((f) => `${f.name} (${f.miles} mi, ${f.hours} h)`).join(", ")}` : (zones.length ? "No zone suits this plan." : "Add zones to see matches.")));
         row.append(t); sc.append(row);
       }

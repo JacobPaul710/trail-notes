@@ -510,7 +510,7 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .hall-theme-list { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 220px; }
 .hall-theme-list button[aria-checked="true"] { background: var(--tabon); color: var(--tabonfg); text-shadow: none; }
 .hall-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 12px; }
-.hall-tab { font: inherit; font-size: 12px; padding: 8px 4px; text-align: center; border: 2px solid var(--edge); background: var(--tabbg); color: var(--tabfg); text-shadow: inherit; cursor: pointer; }
+.hall-tab { font: inherit; font-size: 12px; padding: 8px 4px; text-align: center; white-space: pre-line; line-height: 1.25; border: 2px solid var(--edge); background: var(--tabbg); color: var(--tabfg); text-shadow: inherit; cursor: pointer; }
 .hall-tab[aria-selected="true"] { background: var(--tabon); color: var(--tabonfg); text-shadow: none; }
 .hall-table { border: var(--frame); background: var(--panel); }
 .hall-head, .hall-row-main { display: flex; gap: 8px; padding: 8px; font-size: 14px; align-items: center; }

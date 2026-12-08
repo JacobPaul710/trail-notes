@@ -87,9 +87,8 @@
     localStorage.removeItem("tn-demo");
   }
 
-  // Pretend scouts for the Hall of Scouts, only while demo data is in.
+  // Pretend scouts for the Hall of Scouts: always shown for now (temporary, remove before the scouts get the app).
   function fakeScouts() {
-    if (localStorage.getItem("tn-demo") !== "1") return [];
     return FAKE_SCOUTS.map(([username, trails, season, longest, bestDay, bestWeek, bestMonth, streak, pois, avgLevel], i) => ({
       id: `demo${i}`, username, trails, season, miles: Math.round(trails * 3.7), longest, bestDay, bestWeek, bestMonth, streak, pois, avgLevel,
     }));

@@ -1,7 +1,7 @@
 "use strict";
 // POI photos: pick them from the camera roll at sync, shrink them, group them by the day they were taken.
 (function (root) {
-  const MAX_SIDE = 2048, QUALITY = 0.82;
+  const MAX_SIDE = 1600, QUALITIES = [0.6, 0.5, 0.4], TARGET = 0.3;   // aim for about 70% smaller; never lower than 0.4 so the details stay readable
 
   /** The "date taken" inside a JPEG (EXIF DateTimeOriginal) as { y, m, d } or null. */
   function exifDate(buf) {
@@ -44,7 +44,7 @@
     return dayKey({ y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() });
   }
 
-  /** Smaller copy of a photo (longest side 2048 px, JPEG). Falls back to the original if the phone can't decode it. */
+  /** Smaller copy of a photo (longest side 1600 px, JPEG). Falls back to the original if the phone can't decode it. */
   async function shrink(file) {
     try {
       const bmp = await createImageBitmap(file);
@@ -53,8 +53,12 @@
       c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
       if (bmp.close) bmp.close();
-      const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", QUALITY));
-      return blob && blob.size < file.size ? blob : file;
+      let best = null;
+      for (const q of QUALITIES) {
+        best = await new Promise((res) => c.toBlob(res, "image/jpeg", q));
+        if (best && best.size <= file.size * TARGET) break;
+      }
+      return best && best.size < file.size ? best : file;
     } catch (e) { return file; }
   }
 

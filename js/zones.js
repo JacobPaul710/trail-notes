@@ -166,7 +166,7 @@
     function render() {
       const c = px(center.lat, center.lon, z), left = c.x - W / 2, top = c.y - H / 2, max = 2 ** z;
       tiles.textContent = ""; svg.textContent = ""; pins.textContent = "";
-      pins.style.setProperty("--dot", `${Math.max(6, Math.min(18, 2 * z - 6))}px`);   // dots grow as you zoom in
+      pins.style.setProperty("--dot", `${Math.max(7, Math.min(20, 2 * z - 5))}px`);   // dots grow as you zoom in
       for (let tx = Math.floor(left / 256); tx <= Math.floor((left + W) / 256); tx++) for (let ty = Math.floor(top / 256); ty <= Math.floor((top + H) / 256); ty++) {
         if (ty < 0 || ty >= max) continue;
         const img = document.createElement("img"); img.alt = ""; img.draggable = false;

@@ -566,3 +566,26 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .plan-row small { display: block; color: var(--muted); font-size: 12px; }
 .plan-msg { text-align: center; font-size: 14px; line-height: 1.5; }
 .plan-launch { min-height: 50px; border-radius: 12px; border: 2px solid var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); font-size: 16px; font-weight: 700; letter-spacing: .3px; text-align: center; cursor: pointer; }
+.plan-check { flex-direction: row !important; align-items: center; gap: 10px !important; font-size: 13px; }
+.plan-check input { width: 22px; height: 22px; flex-shrink: 0; }
+
+/* Zone planner button + screen: an "admin console" look, very different from the rest */
+.zone-launch { margin-top: 8px; min-height: 44px; border-radius: 2px; border: 1px solid #f0a500; background: #0b0f14; color: #f0a500; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-align: center; cursor: pointer; }
+.zone-launch[hidden] { display: none; }
+.view.admin { --bg: #0b0f14; --card: #111a23; --line: #1f3a4d; --title: #f0a500; --text: #b7c9d9; --muted: #6f8aa3; --btn-top: #f0a500; --btn-text: #0b0f14; --btn-line: #f0a500; background: #0b0f14; color: var(--text); min-height: 100vh; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.view.admin .top { background: #0b0f14; border-bottom: 1px solid #1f3a4d; }
+.view.admin .back-btn { color: #f0a500; }
+.view.admin h2 { text-align: left; letter-spacing: 3px; font-size: 18px; border-left: 4px solid #f0a500; padding-left: 10px; }
+.view.admin .plan-sub { text-align: left; font-size: 11px; }
+.view.admin .plan-card { border-radius: 2px; border: 1px solid #1f3a4d; border-top: 2px solid #f0a500; background: #111a23; }
+.view.admin .plan-card h3 { font-size: 12px; letter-spacing: 2px; }
+.view.admin .plan-row small { font-size: 11px; letter-spacing: .5px; }
+.view.admin .plan-row small.sug { color: #4fd1e8; }
+.view.admin .btn-primary { border-radius: 2px; }
+.zmap { position: relative; overflow: hidden; width: 100%; background: #0b0f14; border: 1px solid #1f3a4d; }
+.zmap-tiles img { position: absolute; width: 256px; height: 256px; max-width: none; filter: invert(1) hue-rotate(180deg) brightness(.85) saturate(.6); user-select: none; }
+.zmap-pin { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #0b0f14; }
+.zmap-pin.zone { background: #f0a500; border-radius: 2px; }
+.zmap-pin.scout { background: #4fd1e8; border-radius: 50%; }
+.zmap-pin span { position: absolute; left: 14px; top: -3px; white-space: nowrap; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.zmap-att { position: absolute; right: 4px; bottom: 2px; font-size: 9px; color: #9fb3c8; background: rgba(0,0,0,.5); padding: 0 3px; }

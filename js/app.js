@@ -203,14 +203,14 @@
   // ---------- Home: your areas ----------
 
   // A message that stays until you tap OK (instead of vanishing on a timer).
-  function notice(title, message, extra) {
+  function notice(title, message, extra, onClose) {
     const body = el("div");
     body.append(el("p", "confirm-text", message));
     const row = el("div", "confirm-row");
     if (extra) row.append(extra);
     const ok = el("button", "btn-primary slim", "OK");
     ok.type = "button";
-    ok.addEventListener("click", closeSheet);
+    ok.addEventListener("click", () => { closeSheet(); if (onClose) onClose(); });
     row.append(ok);
     body.append(row);
     openSheet(title, body, { noClose: true, center: true });   // centered, and only OK closes it
@@ -368,6 +368,7 @@
   /** Send this scout's numbers (quietly). Needs a username, a Firebase sign-in and signal. */
   async function boardPush() {
     const B = TN.board;
+    shareLocationNow();
     const name = localStorage.getItem("tn-board-name");
     if (!B.ready() || !name || !B.signedIn() || !navigator.onLine) return;
     await B.push(name, await myStats());
@@ -425,7 +426,13 @@
         await renderHall();
       } catch (e) { err.textContent = e.code === "AUTH" ? "Sign-in ran out. Go back and try again." : (e.message || "Try again."); go.disabled = false; }
     });
-    const form = el("div", "hall-form"); form.append(input, err, go);
+    const look = el("button", "hall-btn", "Just view the Hall (no name)"); look.type = "button";
+    look.addEventListener("click", async () => {
+      hallMsg("Loading…");
+      try { hall.scouts = (await TN.board.list()).concat(TN.seed.fakeScouts()); hall.loadedAt = Date.now(); hall.open = null; hallBoard(); }
+      catch (e) { hallMsg(e.message || "Something went wrong.", "Try again", renderHall); }
+    });
+    const form = el("div", "hall-form"); form.append(input, err, go, look);
     body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", "Choose your username that will display on the high scores. Your username will be viewable by the team, along with your performance data. 3 to 16 letters, numbers or underscores. You can't change it later."), form);
   }
 
@@ -510,15 +517,27 @@
     l.append(i); return [l, i];
   };
 
+  const getPos = () => new Promise((res, rej) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => res(p.coords), rej, { timeout: 10000, maximumAge: 60000 }) : rej(new Error("No location on this device.")));
+  /** If this scout turned on "share my last-seen location", store where they are now. Quiet if anything isn't ready. */
+  async function shareLocationNow() {
+    try {
+      if (localStorage.getItem("tn-share-loc") !== "1" || !TN.board.signedIn() || !navigator.onLine) return;
+      const c = await getPos();
+      await TN.zones.saveLocation(c.latitude, c.longitude);
+    } catch (e) { /* location is optional */ }
+  }
+
   async function renderPlan() {
     show("plan"); planMsg("plan", "Loading…");
     if (!(await planReady("plan"))) return;
     try {
       const mine = (await TN.zones.getMyPlan()) || {};
       const box = $("plan-body");
-      const [lz, zip] = field("Where you start (ZIP code)", "text", mine.zip, "97201"); zip.maxLength = 5; zip.inputMode = "numeric";
-      const [lh, hr] = field("How far you'll drive from there (hours, one way)", "number", mine.maxHours || "", "3");
-      const [ld, dy] = field("Days you can work", "number", mine.days || "", "5");
+      const [lz, zip] = field("Where you start (ZIP code)", "text", mine.zip); zip.maxLength = 5; zip.inputMode = "numeric";
+      const [ld, dy] = field("Days you can work", "number", mine.days || "");
+      const [lh, hr] = field("How far you'll drive from there (hours, one way)", "number", mine.maxHours || "");
+      const share = el("label", "plan-check"); const cb = el("input"); cb.type = "checkbox"; cb.checked = localStorage.getItem("tn-share-loc") === "1";
+      share.append(cb, el("span", "", "Let managers see where I was last seen (updates when you sync)"));
       const msg = el("p", "plan-sub");
       const save = el("button", "btn-primary", "Save my plan"); save.type = "button";
       save.addEventListener("click", async () => {
@@ -528,15 +547,19 @@
         if (!(num(hr.value) > 0)) { msg.textContent = "Enter how many hours you'll drive."; return; }
         save.disabled = true;
         try {
-          await TN.zones.savePlan({ username: localStorage.getItem("tn-board-name") || "Scout", zip: zip.value.trim(), maxHours: num(hr.value), days: num(dy.value) });
-          msg.textContent = "Saved. Your manager can see it.";
+          try { localStorage.setItem("tn-share-loc", cb.checked ? "1" : "0"); } catch (e) { /* ignore */ }
+          await TN.zones.savePlan({ username: localStorage.getItem("tn-board-name") || "Scout", zip: zip.value.trim(), maxHours: num(hr.value), days: num(dy.value), shareLoc: cb.checked ? 1 : 0 });
+          await shareLocationNow();
+          notice("Plan saved", "Plan has been saved.", undefined, () => show("areas"));
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }
         save.disabled = false;
       });
-      const card = el("div", "plan-card"); card.append(el("h3", "", "Your trip plan"), lz, ld, lh, save, msg);
-      box.replaceChildren(el("h2", "", "Plan a trip"), el("p", "plan-sub", "Fill this in at home with signal. Your manager uses it to pick zones that suit you."), card);
+      const card = el("div", "plan-card"); card.append(lz, ld, lh, share, save, msg);
+      box.replaceChildren(el("h2", "", "Plan a trip"), el("p", "plan-sub", "Fill out this form with internet connection."), el("p", "plan-sub", "Your manager will use it to assign a zone to you."), card);
     } catch (e) { planMsg("plan", e.message || "Something went wrong.", "Try again", renderPlan); }
   }
+
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
   async function renderManager() {
     show("manager");
@@ -545,42 +568,30 @@
     if (!(await planReady("manager"))) return;
     try {
       const Z = TN.zones;
-      const [zones, plans] = await Promise.all([Z.listAll("zones"), Z.listAll("plans")]);
-      for (const z of zones) z.pt = await Z.geocode(z.zip);
+      const plans = await Z.listAll("plans");
+      const zones = [];
+      for (const z of Z.ZONES) zones.push({ ...z, pt: await Z.geocode(z.zip) });
       const box = $("manager-body");
-      // zones
-      const zc = el("div", "plan-card"); zc.append(el("h3", "", `Zones (${zones.length})`));
-      if (!zones.length) zc.append(el("p", "plan-sub", "No zones yet. Add the first one below."));
-      for (const z of zones) {
-        const row = el("div", "plan-row"); const t = el("span", "", z.name); t.append(el("small", "", `ZIP ${z.zip}${z.pt ? ` · ${z.pt.label}` : " · ZIP not found"} · ${z.days} ${Number(z.days) === 1 ? "day" : "days"} of work`));
-        const rm = el("button", "btn-ghost slim", "Remove"); rm.type = "button";
-        rm.addEventListener("click", async () => { rm.disabled = true; try { await Z.deleteZone(z.id); renderManager(); } catch (e) { toast(e.message); rm.disabled = false; } });
-        row.append(t, rm); zc.append(row);
-      }
-      const [ln, zn] = field("New zone name", "text", "", "Tahoe North");
-      const [lz, zz] = field("Zone ZIP code", "text", "", "96145"); zz.maxLength = 5; zz.inputMode = "numeric";
-      const [ld, zd] = field("Days of work in this zone", "number", "", "5");
-      const zmsg = el("p", "plan-sub");
-      const add = el("button", "btn-primary", "Add zone"); add.type = "button";
-      add.addEventListener("click", async () => {
-        zmsg.textContent = "";
-        if (!zn.value.trim() || !(await Z.geocode(zz.value))) { zmsg.textContent = "Enter a name and a real 5-digit ZIP code."; return; }
-        add.disabled = true;
-        try { await Z.addZone({ name: zn.value.trim(), zip: zz.value.trim(), days: num(zd.value) || 1 }); renderManager(); } catch (e) { zmsg.textContent = e.message; add.disabled = false; }
-      });
-      zc.append(ln, lz, ld, add, zmsg);
-      // scouts
-      const sc = el("div", "plan-card"); sc.append(el("h3", "", `Scouts (${plans.length})`));
-      if (!plans.length) sc.append(el("p", "plan-sub", "No scout has filled in a trip plan yet."));
+      // who suits which zone
+      const sc = el("div", "plan-card"); sc.append(el("h3", "", `SCOUT > ZONE SUGGESTIONS [${plans.length}]`));
+      if (!plans.length) sc.append(el("p", "plan-sub", "No scout has filled in Plan a trip yet."));
+      const dots = [];
       for (const p of plans) {
         p.pt = await Z.geocode(p.zip);
         const fits = p.pt ? Z.match(p, zones) : [];
-        const row = el("div", "plan-row"); const t = el("span", "", p.username || "Scout");
-        t.append(el("small", "", `From ${p.pt ? p.pt.label : "ZIP " + p.zip} · up to ${p.maxHours || "any"} h one way · ${p.days} days`));
-        t.append(el("small", "", fits.length ? `Suits: ${fits.map((f) => `${f.name} (${f.miles} mi, ${f.hours} h)`).join(", ")}` : (zones.length ? "No zone suits this plan." : "Add zones to see matches.")));
+        const row = el("div", "plan-row"); const t = el("span", "", (p.username || "Scout").toUpperCase());
+        t.append(el("small", "", `FROM ${p.pt ? p.pt.label : "ZIP " + p.zip} | ${p.maxHours || "any"} H DRIVE | ${p.days} DAYS`));
+        t.append(el("small", "sug", fits.length ? `SUGGEST: ${fits.map((f, i) => `${i ? "" : ""}${f.name} (${f.hours} h)`).join(" / ")}` : "SUGGEST: NO ZONE FITS"));
+        t.append(el("small", "", p.lastSeen ? `LAST SEEN ${ago(p.lastSeen)}` : "LAST SEEN: NOT SHARED"));
         row.append(t); sc.append(row);
+        if (p.lastLat != null && p.lastLon != null && p.lastSeen) dots.push({ lat: p.lastLat, lon: p.lastLon, label: `${p.username || "Scout"} (${ago(p.lastSeen)})`, kind: "scout" });
       }
-      box.replaceChildren(el("h2", "", "Zone planner"), el("p", "plan-sub", "Drive times are rough estimates (straight line x 1.3, about 45 mph)."), zc, sc);
+      const zc = el("div", "plan-card"); zc.append(el("h3", "", `ZONES [${zones.length}]`));
+      for (const z of zones) { const row = el("div", "plan-row"); const t = el("span", "", z.name.toUpperCase()); t.append(el("small", "", `ZIP ${z.zip}${z.pt ? " | " + z.pt.label.toUpperCase() : " | ZIP NOT FOUND"} | ${z.days} DAYS`)); row.append(t); zc.append(row); }
+      const mc = el("div", "plan-card"); mc.append(el("h3", "", "MAP: ZONES AND SCOUTS (LAST SEEN)"));
+      const mapBox = el("div", "zmap-box"); mc.append(mapBox, el("p", "plan-sub", "Amber = zone. Cyan = scout, where they were last seen."));
+      box.replaceChildren(el("h2", "", "ZONE CONTROL"), el("p", "plan-sub", "Suggestions use rough drive times (straight line x 1.3 at about 45 mph)."), sc, mc, zc);
+      Z.drawMap(mapBox, [...zones.filter((z) => z.pt).map((z) => ({ lat: z.pt.lat, lon: z.pt.lon, label: z.name, kind: "zone" })), ...dots]);
     } catch (e) { planMsg("manager", e.message || "Something went wrong.", "Try again", renderManager); }
   }
   function openView(name) { if (name === "plan") renderPlan(); else if (name === "manager") renderManager(); else if (name === "hall") { applyHallTheme(); show("hall"); renderHall(); } }

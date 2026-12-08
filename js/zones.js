@@ -5,6 +5,16 @@
   const MANAGERS = () => ((root.TN && root.TN.config && root.TN.config.MANAGERS) || []).map((e) => String(e).toLowerCase());
   const isManagerEmail = (email) => !!email && MANAGERS().includes(String(email).toLowerCase());
 
+  // The zones (hard-coded for now: replace these placeholders with the real ones). days = days of work in the zone.
+  const ZONES = [
+    { name: "Tahoe North", zip: "96145", days: 5 },
+    { name: "Tahoe South", zip: "96150", days: 5 },
+    { name: "Tahoe West (Soda Springs)", zip: "95728", days: 4 },
+    { name: "Mount Hood South", zip: "97028", days: 5 },
+    { name: "Mount Hood North (Hood River)", zip: "97031", days: 4 },
+    { name: "Willamette (Oakridge)", zip: "97463", days: 5 },
+  ];
+
   const rad = (d) => (d * Math.PI) / 180;
   /** Straight-line miles between two { lat, lon } points. */
   function miles(a, b) {
@@ -68,17 +78,54 @@
     return B().fromDoc(await res.json());
   }
   async function savePlan(plan) {
-    const res = await B().api(`plans/${B().uid()}`, { method: "PATCH", body: JSON.stringify({ fields: B().toFields({ ...plan, updatedAt: Date.now() }) }) });
+    const body = { ...plan, updatedAt: Date.now() };
+    const q = Object.keys(body).map((f) => `updateMask.fieldPaths=${f}`).join("&");   // only these fields change, so a saved location is kept
+    const res = await B().api(`plans/${B().uid()}?${q}`, { method: "PATCH", body: JSON.stringify({ fields: B().toFields(body) }) });
     if (!res.ok) throw new Error(res.status === 403 ? "Not allowed. The Firebase rules may still need updating." : "Couldn't save your plan.");
   }
-  async function addZone(zone) {
-    const res = await B().api("zones", { method: "POST", body: JSON.stringify({ fields: B().toFields(zone) }) });
-    if (!res.ok) throw new Error(res.status === 403 ? "Not allowed. Is this account on the manager list in the Firebase rules?" : "Couldn't add the zone.");
-  }
-  async function deleteZone(id) {
-    const res = await B().api(`zones/${id}`, { method: "DELETE" });
-    if (!res.ok) throw new Error("Couldn't remove the zone.");
+
+  /** Store this scout's last-seen spot on their plan (only the location fields change). */
+  async function saveLocation(lat, lon) {
+    const q = ["lastLat", "lastLon", "lastSeen"].map((f) => `updateMask.fieldPaths=${f}`).join("&");
+    const res = await B().api(`plans/${B().uid()}?${q}`, { method: "PATCH", body: JSON.stringify({ fields: B().toFields({ lastLat: lat, lastLon: lon, lastSeen: Date.now() }) }) });
+    if (!res.ok) throw new Error("Couldn't save your location.");
   }
 
-  (root.TN = root.TN || {}).zones = { isManagerEmail, miles, driveEstimate, match, geocode, listAll, getMyPlan, savePlan, addZone, deleteZone };
+  /** A simple street map (OpenStreetMap tiles) with markers: points = [{ lat, lon, label, kind: "zone" | "scout" }]. */
+  function drawMap(box, points) {
+    box.textContent = "";
+    const W = box.clientWidth || 340, H = 340;
+    const pts = points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    if (!pts.length) { box.append(Object.assign(document.createElement("p"), { className: "plan-sub", textContent: "Nothing to show on the map yet." })); return; }
+    const px = (lat, lon, z) => { const n = 256 * 2 ** z, sin = Math.sin(rad(lat)); return { x: ((lon + 180) / 360) * n, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * n }; };
+    let z = 12;
+    for (; z > 3; z--) {
+      const xs = pts.map((p) => px(p.lat, p.lon, z).x), ys = pts.map((p) => px(p.lat, p.lon, z).y);
+      if (Math.max(...xs) - Math.min(...xs) < W - 90 && Math.max(...ys) - Math.min(...ys) < H - 90) break;
+    }
+    const xs = pts.map((p) => px(p.lat, p.lon, z).x), ys = pts.map((p) => px(p.lat, p.lon, z).y);
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const left = cx - W / 2, top = cy - H / 2;
+    const map = document.createElement("div"); map.className = "zmap"; map.style.height = `${H}px`;
+    const tiles = document.createElement("div"); tiles.className = "zmap-tiles";
+    const max = 2 ** z;
+    for (let tx = Math.floor(left / 256); tx <= Math.floor((left + W) / 256); tx++) for (let ty = Math.floor(top / 256); ty <= Math.floor((top + H) / 256); ty++) {
+      if (ty < 0 || ty >= max) continue;
+      const img = document.createElement("img"); img.alt = ""; img.draggable = false; img.loading = "lazy";
+      img.src = `https://tile.openstreetmap.org/${z}/${((tx % max) + max) % max}/${ty}.png`;
+      img.style.left = `${tx * 256 - left}px`; img.style.top = `${ty * 256 - top}px`;
+      tiles.append(img);
+    }
+    map.append(tiles);
+    for (const p of pts) {
+      const c = px(p.lat, p.lon, z);
+      const m = document.createElement("div"); m.className = `zmap-pin ${p.kind}`; m.style.left = `${c.x - left}px`; m.style.top = `${c.y - top}px`;
+      m.append(Object.assign(document.createElement("span"), { textContent: p.label }));
+      map.append(m);
+    }
+    const att = document.createElement("div"); att.className = "zmap-att"; att.textContent = "\u00a9 OpenStreetMap contributors";
+    map.append(att); box.append(map);
+  }
+
+  (root.TN = root.TN || {}).zones = { isManagerEmail, miles, driveEstimate, match, geocode, listAll, getMyPlan, savePlan, saveLocation, ZONES, drawMap };
 })(typeof self !== "undefined" ? self : globalThis);

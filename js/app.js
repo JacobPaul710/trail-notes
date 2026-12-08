@@ -452,7 +452,7 @@
       }
       table.append(row);
     }
-    body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("div", "hall-sub", `Team of ${hall.scouts.length} ${hall.scouts.length === 1 ? "scout" : "scouts"}`), hallThemePicker(), tabs, table);
+    body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("div", "hall-sub", `Team of ${hall.scouts.length} ${hall.scouts.length === 1 ? "scout" : "scouts"}`), tabs, table, hallThemePicker());
   }
 
   function hallProfile(s) {

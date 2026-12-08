@@ -48,12 +48,12 @@
   }
 
   const TABS = [
-    { id: "longest", label: "Longest trail", field: "longest", unit: "mi" },
-    { id: "day", label: "Most in a day", field: "bestDay", unit: "trails" },
-    { id: "week", label: "Most in a week", field: "bestWeek", unit: "trails" },
-    { id: "month", label: "Most in a month", field: "bestMonth", unit: "trails" },
-    { id: "pois", label: "Most POIs", field: "pois", unit: "POIs" },
-    { id: "tough", label: "Toughest terrain", field: "avgLevel", unit: "level" },
+    { id: "day", label: "Highest daily performer", field: "bestDay", unit: "trails" },
+    { id: "week", label: "Highest weekly performer", field: "bestWeek", unit: "trails" },
+    { id: "month", label: "Highest monthly performer", field: "bestMonth", unit: "trails" },
+    { id: "longest", label: "Longest trail length", field: "longest", unit: "mi" },
+    { id: "pois", label: "Most POIs found", field: "pois", unit: "POIs" },
+    { id: "tough", label: "Toughest terrain overcome", field: "avgLevel", unit: "level" },
   ];
   /** Rows for one tab: highest first, ties broken by name, scouts with 0 left out. Adds rank. */
   function rank(scouts, field) {

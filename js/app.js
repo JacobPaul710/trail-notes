@@ -174,7 +174,7 @@
 
   function show(view) {
     state.view = view;
-    for (const v of ["areas", "area", "start", "card", "hall"]) $(`view-${v}`).hidden = v !== view;
+    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager"]) $(`view-${v}`).hidden = v !== view;
     window.scrollTo(0, 0);
   }
 
@@ -477,6 +477,113 @@
     $("hall-back").querySelector("span").textContent = "Back";
     body.replaceChildren(el("div", "hall-title", s.username), el("div", "hall-sub", "Scout profile"), tiles, ranks);
   }
+
+
+  // ---------- Trip plan (every scout) and Zone planner (managers) ----------
+  const isManager = () => TN.zones.isManagerEmail(drive.account());
+  const planNames = { plan: "plan-body", manager: "manager-body" };
+  const planMsg = (view, text, btnText, onBtn) => {
+    const box = $(planNames[view]);
+    const p = el("p", "plan-msg", text);
+    box.replaceChildren(p);
+    if (btnText) { const b = el("button", "btn-primary", btnText); b.type = "button"; b.addEventListener("click", onBtn); box.append(b); }
+  };
+  /** Gets the Firebase sign-in ready (quietly, from the Google sign-in you already have). Returns false if it showed a message instead. */
+  async function planReady(view) {
+    const B = TN.board;
+    if (!B.ready()) { planMsg(view, "This isn't set up yet."); return false; }
+    if (!navigator.onLine) { planMsg(view, "This needs signal. Try again when you're online.", "Try again", () => openView(view)); return false; }
+    if (!drive.tokenValid() || !drive.hasScope("openid")) {
+      if (drive.linked() && drive.account() && !sessionStorage.getItem("tn-quiet")) {
+        sessionStorage.setItem("tn-quiet", "1"); sessionStorage.setItem("tn-return-view", view);
+        drive.signIn(false, true); return false;
+      }
+      planMsg(view, "Sign in with Google first.", "Sign in with Google", () => { sessionStorage.setItem("tn-return-view", view); drive.signIn(true); });
+      return false;
+    }
+    if (!B.signedIn()) { try { await B.signIn(drive.accessToken()); } catch (e) { planMsg(view, e.message || "Couldn't sign in.", "Try again", () => openView(view)); return false; } }
+    return true;
+  }
+  const num = (v) => { const n = Number(String(v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };
+  const field = (label, type, value, hint) => {
+    const l = el("label", "", label); const i = el("input"); i.type = type; i.value = value == null ? "" : value; if (type === "number") i.inputMode = "decimal"; if (hint) i.placeholder = hint;
+    l.append(i); return [l, i];
+  };
+
+  async function renderPlan() {
+    show("plan"); planMsg("plan", "Loading…");
+    if (!(await planReady("plan"))) return;
+    try {
+      const mine = (await TN.zones.getMyPlan()) || {};
+      const box = $("plan-body");
+      const [lz, zip] = field("Where you start (ZIP code)", "text", mine.zip, "97201"); zip.maxLength = 5; zip.inputMode = "numeric";
+      const [lm, mi] = field("Farthest you'll drive one way (miles)", "number", mine.maxMiles || "", "150");
+      const [lh, hr] = field("Longest you'll drive one way (hours)", "number", mine.maxHours || "", "3");
+      const [ld, dy] = field("Days you can work", "number", mine.days || "", "5");
+      const msg = el("p", "plan-sub");
+      const save = el("button", "btn-primary", "Save my plan"); save.type = "button";
+      save.addEventListener("click", async () => {
+        msg.textContent = "";
+        if (!/^\d{5}$/.test(zip.value.trim())) { msg.textContent = "Enter a 5-digit ZIP code."; return; }
+        if (!(num(dy.value) > 0)) { msg.textContent = "Enter how many days you can work."; return; }
+        save.disabled = true;
+        try {
+          await TN.zones.savePlan({ username: localStorage.getItem("tn-board-name") || "Scout", zip: zip.value.trim(), maxMiles: num(mi.value), maxHours: num(hr.value), days: num(dy.value) });
+          msg.textContent = "Saved. Your manager can see it.";
+        } catch (e) { msg.textContent = e.message || "Couldn't save."; }
+        save.disabled = false;
+      });
+      const card = el("div", "plan-card"); card.append(el("h3", "", "Your trip plan"), lz, lm, lh, ld, save, msg);
+      box.replaceChildren(el("h2", "", "Plan my trip"), el("p", "plan-sub", "Fill this in at home with signal. Your manager uses it to pick zones that suit you."), card);
+    } catch (e) { planMsg("plan", e.message || "Something went wrong.", "Try again", renderPlan); }
+  }
+
+  async function renderManager() {
+    show("manager");
+    if (!isManager()) { planMsg("manager", "This screen is for managers."); return; }
+    planMsg("manager", "Loading…");
+    if (!(await planReady("manager"))) return;
+    try {
+      const Z = TN.zones;
+      const [zones, plans] = await Promise.all([Z.listAll("zones"), Z.listAll("plans")]);
+      for (const z of zones) z.pt = await Z.geocode(z.zip);
+      const box = $("manager-body");
+      // zones
+      const zc = el("div", "plan-card"); zc.append(el("h3", "", `Zones (${zones.length})`));
+      if (!zones.length) zc.append(el("p", "plan-sub", "No zones yet. Add the first one below."));
+      for (const z of zones) {
+        const row = el("div", "plan-row"); const t = el("span", "", z.name); t.append(el("small", "", `ZIP ${z.zip}${z.pt ? ` · ${z.pt.label}` : " · ZIP not found"} · ${z.days} ${Number(z.days) === 1 ? "day" : "days"} of work`));
+        const rm = el("button", "btn-ghost slim", "Remove"); rm.type = "button";
+        rm.addEventListener("click", async () => { rm.disabled = true; try { await Z.deleteZone(z.id); renderManager(); } catch (e) { toast(e.message); rm.disabled = false; } });
+        row.append(t, rm); zc.append(row);
+      }
+      const [ln, zn] = field("New zone name", "text", "", "Tahoe North");
+      const [lz, zz] = field("Zone ZIP code", "text", "", "96145"); zz.maxLength = 5; zz.inputMode = "numeric";
+      const [ld, zd] = field("Days of work in this zone", "number", "", "5");
+      const zmsg = el("p", "plan-sub");
+      const add = el("button", "btn-primary", "Add zone"); add.type = "button";
+      add.addEventListener("click", async () => {
+        zmsg.textContent = "";
+        if (!zn.value.trim() || !(await Z.geocode(zz.value))) { zmsg.textContent = "Enter a name and a real 5-digit ZIP code."; return; }
+        add.disabled = true;
+        try { await Z.addZone({ name: zn.value.trim(), zip: zz.value.trim(), days: num(zd.value) || 1 }); renderManager(); } catch (e) { zmsg.textContent = e.message; add.disabled = false; }
+      });
+      zc.append(ln, lz, ld, add, zmsg);
+      // scouts
+      const sc = el("div", "plan-card"); sc.append(el("h3", "", `Scouts (${plans.length})`));
+      if (!plans.length) sc.append(el("p", "plan-sub", "No scout has filled in a trip plan yet."));
+      for (const p of plans) {
+        p.pt = await Z.geocode(p.zip);
+        const fits = p.pt ? Z.match(p, zones) : [];
+        const row = el("div", "plan-row"); const t = el("span", "", p.username || "Scout");
+        t.append(el("small", "", `From ${p.pt ? p.pt.label : "ZIP " + p.zip} · up to ${p.maxMiles || "any"} mi / ${p.maxHours || "any"} h one way · ${p.days} days`));
+        t.append(el("small", "", fits.length ? `Suits: ${fits.map((f) => `${f.name} (${f.miles} mi, ${f.hours} h)`).join(", ")}` : (zones.length ? "No zone suits this plan." : "Add zones to see matches.")));
+        row.append(t); sc.append(row);
+      }
+      box.replaceChildren(el("h2", "", "Zone planner"), el("p", "plan-sub", "Drive times are rough estimates (straight line x 1.3, about 45 mph)."), zc, sc);
+    } catch (e) { planMsg("manager", e.message || "Something went wrong.", "Try again", renderManager); }
+  }
+  function openView(name) { if (name === "plan") renderPlan(); else if (name === "manager") renderManager(); else if (name === "hall") { applyHallTheme(); show("hall"); renderHall(); } }
 
   async function runSync(quiet) {
     if (state.syncing) return;
@@ -2637,7 +2744,7 @@
         const label = (v) => v.join(".");
         if (verNewer(theirs, mine)) {
           if (rec || !$("sheet-wrap").hidden) { toast(`Version ${label(theirs)} is available. Finish what you're doing, then check again.`); return; }
-          toast(`Version ${label(theirs)} is available. Updating now.`);
+          toast("Updating…");
           try { localStorage.setItem("tn-updating", label(theirs)); } catch (e) { /* ignore */ }
           await fetchNewVersion();
         } else if (verNewer(mine, theirs)) toast(`This copy (${label(mine)}) is newer than the published version (${label(theirs)}).`);
@@ -2646,6 +2753,7 @@
     }
     document.querySelectorAll(".ver-hit").forEach((b) => b.addEventListener("click", checkForUpdate));
     // The side-menu button that shows only when a newer version is published.
+    let latestSeen = "";
     async function refreshUpdateBtn() {
       const b = $("newver-btn");
       if (!navigator.onLine) return;
@@ -2654,9 +2762,20 @@
         if (!res.ok) return;
         const theirs = verNum((await res.json()).version), mine = verNum($("app-version").textContent);
         b.hidden = !(theirs.length === 3 && !theirs.some(Number.isNaN) && verNewer(theirs, mine));
+        latestSeen = b.hidden ? "" : theirs.join(".");
       } catch (e) { /* leave it as it was */ }
     }
-    $("newver-btn").addEventListener("click", () => { setDrawer(false); checkForUpdate(); });
+    $("newver-btn").addEventListener("click", async () => {
+      setDrawer(false);
+      if (!latestSeen || verBusy) return;
+      if (rec || !$("sheet-wrap").hidden) { toast("Finish what you're doing, then tap Update now."); return; }
+      verBusy = true;
+      try {
+        toast("Updating…");
+        try { localStorage.setItem("tn-updating", latestSeen); } catch (e) { /* ignore */ }
+        await fetchNewVersion();
+      } finally { verBusy = false; }
+    });
     document.addEventListener("tn-drawer-open", refreshUpdateBtn);
     refreshUpdateBtn();
     $("seed-btn").addEventListener("click", async () => {
@@ -2672,6 +2791,13 @@
       await renderAreas();
       toast("Demo data removed.");
     });
+    $("plan-btn").addEventListener("click", () => { setDrawer(false); renderPlan(); });
+    $("zone-btn").addEventListener("click", () => { setDrawer(false); renderManager(); });
+    $("plan-back").addEventListener("click", () => show("areas"));
+    $("manager-back").addEventListener("click", () => show("areas"));
+    const showZoneBtn = () => { $("zone-btn").hidden = !isManager(); };
+    document.addEventListener("tn-drawer-open", showZoneBtn);
+    showZoneBtn();
     $("hall-open").addEventListener("click", () => { hall.inProfile = false; $("hall-back").querySelector("span").textContent = "Home"; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
     $("hall-back").addEventListener("click", () => { if (hall.inProfile) hallBoard(); else show("areas"); });   // from a profile, Back returns to the board
     $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); toast("Signed out of Google."); });
@@ -2706,6 +2832,8 @@
       if (now === wanted) notice("Update successful", `Version ${now} installed.\nYou are now on the latest version.`);
       else notice("Update didn't finish", `The update to version ${wanted} didn't finish. You're still on version ${now}. Tap the version number to try again.`);
     }
+    const rv = sessionStorage.getItem("tn-return-view");
+    if (rv && back) { sessionStorage.removeItem("tn-return-view"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); drive.fetchAccount().then(() => { showZoneBtn(); openView(rv); }); }
     const toHall = sessionStorage.getItem("tn-hall-return") === "1";
     if (toHall && back) { sessionStorage.removeItem("tn-hall-return"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); applyHallTheme(); show("hall"); renderHall(); }
     if (back === "signed-in") { if (!toHall) toast("Signed in to Google."); drive.fetchAccount().then(() => renderSync()).then(() => runSync(false)); }

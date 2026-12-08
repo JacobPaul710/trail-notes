@@ -1,6 +1,21 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Managers are these Google accounts (keep in step with MANAGERS in js/config.js).
+    function isManager() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['trailnotes.admin@gmail.com', 'trailnotes.ops@gmail.com'];
+    }
+    // A scout's trip plan: the scout writes their own; the scout and managers can read it.
+    match /plans/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isManager());
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+    }
+    // Zones: managers only.
+    match /zones/{zoneId} {
+      allow read, write: if isManager();
+    }
     // Every signed-in scout can read the Hall of Scouts. Each scout can only write their own entry.
     match /scouts/{uid} {
       allow read: if request.auth != null;

@@ -5,5 +5,6 @@
   SCOPE: "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets openid email",
   FOLDER: "Trail Notes",
   FIREBASE: { apiKey: "AIzaSyDdtEiJuWkG3smJSDR5j6f-IvOUVVTrF70", projectId: "trail-notes-acd6d" },   // Hall of Scouts: paste these two from the Firebase project (see firebase/SETUP.md)
+  MANAGERS: ["trailnotes.admin@gmail.com", "trailnotes.ops@gmail.com"],   // accounts that get the Zone planner screen (the Firebase rules enforce it for real)
   REPORT_TO: "",   // where "Report a problem" emails go; empty = the person types the address
 };

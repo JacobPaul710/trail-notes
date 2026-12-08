@@ -163,5 +163,5 @@
     return out;
   }
 
-  (root.TN = root.TN || {}).board = { SEASON, TABS, ready, computeStats, rank, signIn, signedIn, signOut, uid, me, claim, push, list, nameProblem };
+  (root.TN = root.TN || {}).board = { SEASON, TABS, ready, computeStats, rank, signIn, signedIn, signOut, uid, me, claim, push, list, nameProblem, api, fromDoc, toFields };
 })(typeof self !== "undefined" ? self : globalThis);

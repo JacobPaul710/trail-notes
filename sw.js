@@ -1,6 +1,6 @@
 // Offline: keep a copy of the app on the phone, so it opens with no signal.
 // Bump VERSION whenever any app file changes, so phones pick up the update.
-const VERSION = "trail-notes-v0.22.2";
+const VERSION = "trail-notes-v0.22.3";
 const CDN = "trail-notes-cdn"; // the speech library, kept across updates
 const SPEECH = "trail-notes-speech"; // the speech model installed with the app, kept across updates
 const FILES = [
@@ -50,7 +50,7 @@ const FILES = [
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(VERSION).then((c) => c.addAll(FILES))
+    caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))))   // straight from the network, never the browser's older saved copy
       .then(() => self.skipWaiting())
       .then(keepSpeech) // the big speech files: best effort, never blocks the install
   );

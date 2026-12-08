@@ -213,7 +213,7 @@
     ok.addEventListener("click", closeSheet);
     row.append(ok);
     body.append(row);
-    openSheet(title, body);
+    openSheet(title, body, { noClose: true, center: true });   // centered, and only OK closes it
   }
 
   function driveLink(label) {
@@ -2245,6 +2245,7 @@
     box.replaceWith(Object.assign(body, { id: "sheet-body" }));
     body.classList.add("sheet-body");
     $("sheet-close").hidden = !!opts.noClose;
+    $("sheet-wrap").classList.toggle("center", !!opts.center);
     sheetReturn = document.activeElement;
     $("sheet-wrap").hidden = false;
     const first = body.querySelector("button, textarea, input");
@@ -2261,6 +2262,7 @@
   function closeSheet() {
     closeWheel();
     $("sheet-wrap").hidden = true;
+    $("sheet-wrap").classList.remove("center");
     processing = null;
     if (sheetReturn && sheetReturn.focus) sheetReturn.focus({ preventScroll: true });
   }
@@ -2676,7 +2678,7 @@
     let wanted = ""; try { wanted = localStorage.getItem("tn-updating") || ""; localStorage.removeItem("tn-updating"); } catch (e) { /* ignore */ }
     if (wanted) {
       const now = ((String($("app-version").textContent).match(/\d+\.\d+\.\d+/) || [""])[0]);
-      if (now === wanted) notice("Update complete", `The latest update was installed successfully. You're now on version ${now}.`);
+      if (now === wanted) notice("Update successful", `Version ${now} installed.\nYou are now on the latest version.`);
       else notice("Update didn't finish", `The update to version ${wanted} didn't finish. You're still on version ${now}. Tap the version number to try again.`);
     }
     const toHall = sessionStorage.getItem("tn-hall-return") === "1";

@@ -2623,7 +2623,6 @@
       } finally { verBusy = false; }
     }
     document.querySelectorAll(".ver-hit").forEach((b) => b.addEventListener("click", checkForUpdate));
-    $("update-btn").addEventListener("click", () => { setDrawer(false); checkForUpdate(); });
     $("seed-btn").addEventListener("click", async () => {
       setDrawer(false);
       if (prompt("Password") !== "admin") return;

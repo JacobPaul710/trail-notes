@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Trail Notes">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' https://www.googleapis.com https://firestore.googleapis.com https://api.zippopotam.us https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://docs.google.com http://10.5.5.9:8080">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' https://router.project-osrm.org https://www.googleapis.com https://firestore.googleapis.com https://api.zippopotam.us https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://docs.google.com http://10.5.5.9:8080">
 <title>Trail Notes</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -47,7 +47,8 @@
   </div>
   <div class="drawer-section">
     <button type="button" id="plan-btn" class="plan-launch">Plan a trip</button>
-    <button type="button" id="zone-btn" class="zone-launch" hidden>ZONE PLANNER</button>
+    <button type="button" id="zone-btn" class="zone-launch" hidden>Zone control</button>
+    <button type="button" id="report-btn" class="bug-btn">Report bug</button>
   </div>
   <div class="drawer-section">
     <span class="drawer-label">Speech model</span>
@@ -70,13 +71,12 @@
     </div>
   </div>
   <div class="drawer-section">
-    <button type="button" id="report-btn" class="drawer-btn center">Report a problem</button>
     <button type="button" id="seed-btn" class="drawer-btn center">Seed data</button>
     <button type="button" id="unseed-btn" class="drawer-btn center">Remove demo data</button>
   </div>
   <div class="drawer-foot">
     <button type="button" id="newver-btn" class="newver" hidden><span>New version available</span><span>Update now?</span></button>
-    <span class="ver-wrap"><span id="app-version">Trail Notes v0.25.1</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
+    <span class="ver-wrap"><span id="app-version">Trail Notes v0.26.0</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
     <span>© 2026 Jacob Scott. All rights reserved.</span>
     <span class="drawer-note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a></span>
   </div>
@@ -127,7 +127,7 @@
     </section>
 
     <button type="button" id="new-area" class="btn-ghost wide">Paste a trail list (offline option)</button>
-    <p class="home-foot"><span class="ver-wrap">Trail Notes v0.25.1<button type="button" class="ver-hit" aria-label="Check for updates"></button></span><br>© 2026 Jacob Scott. All rights reserved.</p>
+    <p class="home-foot"><span class="ver-wrap">Trail Notes v0.26.0<button type="button" class="ver-hit" aria-label="Check for updates"></button></span><br>© 2026 Jacob Scott. All rights reserved.</p>
   </div>
 </section>
 

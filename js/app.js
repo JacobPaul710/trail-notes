@@ -531,13 +531,12 @@
     show("plan"); planMsg("plan", "Loading…");
     if (!(await planReady("plan"))) return;
     try {
-      const mine = (await TN.zones.getMyPlan()) || {};
       const box = $("plan-body");
-      const [lf, first] = field("First name", "text", mine.first); first.autocomplete = "given-name";
-      const [ll, last] = field("Last name", "text", mine.last); last.autocomplete = "family-name";
-      const [lz, zip] = field("Where you start (ZIP code)", "text", mine.zip); zip.maxLength = 5; zip.inputMode = "numeric";
-      const [ld, dy] = field("Days you can work", "number", mine.days || "");
-      const [lh, hr] = field("How far you'll drive from there (hours, one way)", "number", mine.maxHours || "");
+      const [lf, first] = field("First name", "text", ""); first.autocomplete = "given-name";
+      const [ll, last] = field("Last name", "text", ""); last.autocomplete = "family-name";
+      const [lz, zip] = field("Where you start (ZIP code)", "text", ""); zip.maxLength = 5; zip.inputMode = "numeric";
+      const [ld, dy] = field("Days you can work", "number", "");
+      const [lh, hr] = field("How far you'll drive from there (hours, one way)", "number", "");
       const msg = el("p", "plan-sub");
       const save = el("button", "btn-primary", "Save my plan"); save.type = "button";
       save.addEventListener("click", async () => {
@@ -560,6 +559,7 @@
   }
 
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  const firstWord = (p) => String(p.first || p.username || "Scout").trim().split(/\s+/)[0];
   const scoutName = (p) => `${p.first || ""} ${p.last || ""}`.trim() || p.username || "Scout";
 
   async function renderManager() {
@@ -571,39 +571,20 @@
       const Z = TN.zones;
       const plans = await Z.listAll("plans");
       const box = $("manager-body");
-      // scouts who have sent a plan and are not in a zone yet
+      // scouts who have sent a plan and are not in a zone yet: just their names; tap one to assign
       const open = plans.filter((p) => !p.assignedZone);
-      const sc = el("div", "plan-card"); sc.append(el("h3", "", `ZONE ASSIGNMENTS [${open.length}]`));
+      const sc = el("div", "plan-card"); sc.append(el("h3", "", `ZONE ASSIGNMENTS PENDING [${open.length}]`));
       if (!open.length) sc.append(el("p", "plan-sub", "No scouts waiting for a zone."));
       for (const p of open) {
-        p.pt = await Z.geocode(p.zip);
-        const fits = p.pt ? Z.match(p, Z.ZONES) : [];
-        const row = el("div", "plan-row stack"); row.append(el("strong", "", scoutName(p).toUpperCase()));
-        row.append(el("small", "", `STARTING LOCATION: ${p.pt ? p.pt.label.toUpperCase() : "ZIP " + p.zip}`));
-        row.append(el("small", "", `AVAILABILITY: ${p.maxHours || "ANY"} HOUR DRIVE | ${p.days} ${Number(p.days) === 1 ? "DAY" : "DAYS"}`));
-        row.append(el("small", "sug", "ZONE COMPATIBILITY:"));
-        let chosen = ""; const boxes = [];
-        const assignBtn = el("button", "btn-primary slim", "Assign"); assignBtn.type = "button"; assignBtn.disabled = true;
-        if (!fits.length) row.append(el("small", "", "NO ZONE FITS"));
-        for (const f of fits) {
-          const l = el("label", "plan-check"); const c = el("input"); c.type = "checkbox";
-          c.addEventListener("change", () => { chosen = c.checked ? f.name : ""; boxes.forEach((o) => { if (o !== c) o.checked = false; }); assignBtn.disabled = !chosen; });
-          boxes.push(c); l.append(c, el("span", "", f.name)); row.append(l);
-        }
-        assignBtn.addEventListener("click", () => {
-          const cancel = el("button", "btn-ghost slim", "Cancel"); cancel.type = "button"; cancel.addEventListener("click", closeSheet);
-          notice("Assign scout", `Assign ${scoutName(p)} to ${chosen}?`, cancel, async () => {
-            try { await Z.assign(p.id, chosen); renderManager(); } catch (e) { toast(e.message); }
-          });
-        });
-        if (fits.length) row.append(assignBtn);
-        sc.append(row);
+        const b = el("button", "scout-row", scoutName(p).toUpperCase()); b.type = "button";
+        b.addEventListener("click", () => renderScoutAssign(p));
+        sc.append(b);
       }
       // map: zones + where scouts were last seen (beta: mock scouts are included)
       const dots = Z.MOCK_SCOUTS.map((m) => ({ ...m, kind: "scout" }));
-      for (const p of plans) if (p.lastLat != null && p.lastLon != null && p.lastSeen) dots.push({ lat: p.lastLat, lon: p.lastLon, label: `${scoutName(p)} (${ago(p.lastSeen)})`, kind: "scout" });
-      const mc = el("div", "plan-card"); mc.append(el("h3", "", "MAP: ZONES AND SCOUTS (LAST SEEN)"));
-      const mapBox = el("div", "zmap-box"); mc.append(mapBox, el("p", "plan-sub", "Beta: the zones and the Mock scouts are placeholders. Glowing dots are scouts, where they were last seen."));
+      for (const p of plans) if (p.lastLat != null && p.lastLon != null && p.lastSeen) dots.push({ lat: p.lastLat, lon: p.lastLon, label: firstWord(p), kind: "scout" });
+      const mc = el("div", "plan-card"); mc.append(el("h3", "", "MAP"), el("p", "plan-sub", "LAST SEEN"));
+      const mapBox = el("div", "zmap-box"); mc.append(mapBox);
       // zones, with their active scouts
       const zc = el("div", "plan-card"); zc.append(el("h3", "", `ZONES [${Z.ZONES.length}]`));
       for (const z of Z.ZONES) {
@@ -613,9 +594,41 @@
         zc.append(row);
       }
       const h = el("h2", "", "ZONE CONTROL "); h.append(el("span", "beta-tag", "BETA"));
-      box.replaceChildren(h, el("p", "plan-sub", "Suggestions use rough drive times (straight line x 1.3 at about 45 mph)."), sc, mc, zc);
+      box.replaceChildren(h, sc, mc, zc);
       Z.drawMap(mapBox, dots, Z.ZONES);
     } catch (e) { planMsg("manager", e.message || "Something went wrong.", "Try again", renderManager); }
+  }
+  /** One scout's trip data and the zones that suit them, with checkboxes and Assign. */
+  async function renderScoutAssign(p) {
+    const Z = TN.zones, box = $("manager-body");
+    box.replaceChildren(el("p", "plan-msg", "Loading…"));
+    const back = el("button", "btn-ghost slim", "Back to Zone control"); back.type = "button"; back.addEventListener("click", renderManager);
+    p.pt = await Z.geocode(p.zip);
+    const roads = p.pt ? await Z.roadDrive(p.pt, Z.ZONES) : null;
+    const fits = p.pt ? Z.match(p, Z.ZONES, roads) : [];
+    const card = el("div", "plan-card"); card.append(el("h3", "", scoutName(p).toUpperCase()));
+    const row = el("div", "plan-row stack");
+    row.append(el("small", "", `STARTING LOCATION: ${p.pt ? p.pt.label.toUpperCase() : "ZIP " + p.zip}`));
+    row.append(el("small", "", `AVAILABILITY: ${p.maxHours || "ANY"} HOUR DRIVE | ${p.days} ${Number(p.days) === 1 ? "DAY" : "DAYS"}`));
+    row.append(el("small", "sug", "ZONE COMPATIBILITY:"));
+    let chosen = ""; const boxes = [];
+    const assignBtn = el("button", "btn-primary slim", "Assign"); assignBtn.type = "button"; assignBtn.disabled = true;
+    if (!fits.length) row.append(el("small", "", "NO ZONE FITS"));
+    for (const f of fits) {
+      const l = el("label", "plan-check"); const c = el("input"); c.type = "checkbox";
+      c.addEventListener("change", () => { chosen = c.checked ? f.name : ""; boxes.forEach((o) => { if (o !== c) o.checked = false; }); assignBtn.disabled = !chosen; });
+      boxes.push(c); l.append(c, el("span", "", f.name)); row.append(l);
+    }
+    assignBtn.addEventListener("click", () => {
+      const cancel = el("button", "btn-ghost slim", "Cancel"); cancel.type = "button"; cancel.addEventListener("click", closeSheet);
+      notice("Assign scout", `Assign ${scoutName(p)} to ${chosen}?`, cancel, async () => {
+        try { await Z.assign(p.id, chosen); renderManager(); } catch (e) { toast(e.message); }
+      });
+    });
+    card.append(row); if (fits.length) card.append(assignBtn);
+    const kids = [back, card];
+    if (p.pt && !roads) kids.push(el("p", "plan-sub", "Road times weren't available, so these use rough straight-line estimates."));
+    box.replaceChildren(...kids);
   }
   function openView(name) { if (name === "plan") renderPlan(); else if (name === "manager") renderManager(); else if (name === "hall") { applyHallTheme(); show("hall"); renderHall(); } }
 

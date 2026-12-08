@@ -25,3 +25,10 @@ test("match: respects distance, drive time and days, nearest first", () => {
   const r2 = Zn.match({ pt: home, maxMiles: 0, maxHours: 0, days: 5 }, zones);
   assert.deepEqual(r2.map((x) => x.name), ["Near", "Far"]);
 });
+
+test("match uses real road times when given", () => {
+  const home = { lat: 45.4, lon: -122.5 };
+  const zones = [{ name: "Near", days: 1, pt: { lat: 45.5, lon: -122.5 } }, { name: "Far", days: 1, pt: { lat: 45.6, lon: -122.5 } }];
+  const r = Zn.match({ pt: home, maxHours: 2, days: 3 }, zones, [{ miles: 20, hours: 0.5 }, { miles: 150, hours: 3.5 }]);
+  assert.deepEqual(r.map((x) => x.name), ["Near"]);
+});

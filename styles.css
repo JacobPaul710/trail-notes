@@ -565,3 +565,4 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .plan-row:last-child { border-bottom: 0; }
 .plan-row small { display: block; color: var(--muted); font-size: 12px; }
 .plan-msg { text-align: center; font-size: 14px; line-height: 1.5; }
+.plan-launch { min-height: 50px; border-radius: 12px; border: 2px solid var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); font-size: 16px; font-weight: 700; letter-spacing: .3px; text-align: center; cursor: pointer; }

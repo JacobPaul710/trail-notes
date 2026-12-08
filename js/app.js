@@ -534,7 +534,7 @@
         save.disabled = false;
       });
       const card = el("div", "plan-card"); card.append(el("h3", "", "Your trip plan"), lz, lm, lh, ld, save, msg);
-      box.replaceChildren(el("h2", "", "Plan my trip"), el("p", "plan-sub", "Fill this in at home with signal. Your manager uses it to pick zones that suit you."), card);
+      box.replaceChildren(el("h2", "", "Plan a trip"), el("p", "plan-sub", "Fill this in at home with signal. Your manager uses it to pick zones that suit you."), card);
     } catch (e) { planMsg("plan", e.message || "Something went wrong.", "Try again", renderPlan); }
   }
 

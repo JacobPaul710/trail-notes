@@ -694,7 +694,7 @@
             }
           });
           r2.append(skip, send); review.append(r2); count();
-          openSheet("Tick the photos to send", review, { noClose: true });
+          openSheet("Confirm POI photos to upload", review, { noClose: true });
         } catch (e) { closeSheet(); notice("POI photos", "Couldn't read those photos.", undefined, () => resolve(0)); }
       });
     });

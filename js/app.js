@@ -564,6 +564,7 @@
 
   async function renderManager() {
     show("manager");
+    const mb = $("manager-back"); mb.querySelector("span").textContent = "Home"; delete mb.dataset.to;
     if (!isManager()) { planMsg("manager", "This screen is for managers."); return; }
     planMsg("manager", "Loading…");
     if (!(await planReady("manager"))) return;
@@ -583,7 +584,7 @@
       // map: zones + where scouts were last seen (beta: mock scouts are included)
       const dots = Z.MOCK_SCOUTS.map((m) => ({ ...m, kind: "scout" }));
       for (const p of plans) if (p.lastLat != null && p.lastLon != null && p.lastSeen) dots.push({ lat: p.lastLat, lon: p.lastLon, label: firstWord(p), kind: "scout" });
-      const mc = el("div", "plan-card"); mc.append(el("h3", "", "MAP"), el("p", "plan-sub", "LAST SEEN"));
+      const mc = el("div", "plan-card"); mc.append(el("h3", "", "MAP"));
       const mapBox = el("div", "zmap-box"); mc.append(mapBox);
       // zones, with their active scouts
       const zc = el("div", "plan-card"); zc.append(el("h3", "", `ZONES [${Z.ZONES.length}]`));
@@ -602,7 +603,7 @@
   async function renderScoutAssign(p) {
     const Z = TN.zones, box = $("manager-body");
     box.replaceChildren(el("p", "plan-msg", "Loading…"));
-    const back = el("button", "btn-ghost slim", "Back to Zone control"); back.type = "button"; back.addEventListener("click", renderManager);
+    const topBack = $("manager-back"); topBack.querySelector("span").textContent = "Back"; topBack.dataset.to = "scout";
     p.pt = await Z.geocode(p.zip);
     const roads = p.pt ? await Z.roadDrive(p.pt, Z.ZONES) : null;
     const fits = p.pt ? Z.match(p, Z.ZONES, roads) : [];
@@ -626,7 +627,7 @@
       });
     });
     card.append(row); if (fits.length) card.append(assignBtn);
-    const kids = [back, card];
+    const kids = [card];
     if (p.pt && !roads) kids.push(el("p", "plan-sub", "Road times weren't available, so these use rough straight-line estimates."));
     box.replaceChildren(...kids);
   }
@@ -2841,7 +2842,7 @@
     $("plan-btn").addEventListener("click", () => { setDrawer(false); renderPlan(); });
     $("zone-btn").addEventListener("click", () => { setDrawer(false); renderManager(); });
     $("plan-back").addEventListener("click", () => show("areas"));
-    $("manager-back").addEventListener("click", () => show("areas"));
+    $("manager-back").addEventListener("click", () => { if ($("manager-back").dataset.to === "scout") renderManager(); else show("areas"); });
     const showZoneBtn = () => { $("zone-btn").hidden = !isManager(); };
     document.addEventListener("tn-drawer-open", showZoneBtn);
     showZoneBtn();

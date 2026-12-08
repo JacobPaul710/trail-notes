@@ -14,10 +14,16 @@
     { name: "Gold Lake", color: "#f778ba", days: 5, poly: [[43.75, -122.2], [43.75, -121.8], [43.5, -121.75], [43.45, -122.15]] },
     { name: "Tahoe", color: "#58a6ff", days: 5, poly: [[39.4, -120.4], [39.4, -119.9], [38.8, -119.85], [38.8, -120.3]] },
   ];
+  // Draw the zones about three times as big (area), and nudge the two Mount Hood zones apart so they don't overlap.
+  const SIZE = Math.sqrt(3), NUDGE = { "Mount Hood North": 0.12, "Mount Hood South": -0.12 };
+  for (const z of ZONES) {
+    const cLat = z.poly.reduce((t, q) => t + q[0], 0) / z.poly.length, cLon = z.poly.reduce((t, q) => t + q[1], 0) / z.poly.length;
+    z.poly = z.poly.map(([la, lo]) => [cLat + (la - cLat) * SIZE + (NUDGE[z.name] || 0), cLon + (lo - cLon) * SIZE]);
+  }
   for (const z of ZONES) z.pt = { lat: z.poly.reduce((t, p) => t + p[0], 0) / z.poly.length, lon: z.poly.reduce((t, p) => t + p[1], 0) / z.poly.length };
   // MOCK scouts shown on the map in the beta (remove with the mock zones).
   const MOCK_SCOUTS = [
-    { label: "Scout1", lat: 45.5, lon: -121.6 }, { label: "Scout2", lat: 45.2, lon: -121.55 }, { label: "Scout3", lat: 45.5, lon: -123.7 },
+    { label: "Scout1", lat: 45.6, lon: -121.6 }, { label: "Scout2", lat: 45.1, lon: -121.55 }, { label: "Scout3", lat: 45.5, lon: -123.7 },
     { label: "Scout4", lat: 40.85, lon: -122.8 }, { label: "Scout5", lat: 39.1, lon: -120.1 },
   ];
 
@@ -171,9 +177,7 @@
         poly.setAttribute("points", zn.poly.map(([lat, lon]) => { const q = px(lat, lon, z); return `${(q.x - left).toFixed(1)},${(q.y - top).toFixed(1)}`; }).join(" "));
         poly.setAttribute("fill", zn.color); poly.setAttribute("fill-opacity", "0.3"); poly.setAttribute("stroke", zn.color); poly.setAttribute("stroke-width", "2.5");
         svg.append(poly);
-        const q = px(zn.pt.lat, zn.pt.lon, z), t = document.createElementNS(NS, "text");
-        t.setAttribute("x", (q.x - left).toFixed(1)); t.setAttribute("y", (q.y - top).toFixed(1)); t.setAttribute("text-anchor", "middle"); t.setAttribute("fill", "#fff"); t.setAttribute("font-size", "11"); t.setAttribute("font-weight", "700"); t.setAttribute("stroke", "#000"); t.setAttribute("stroke-width", "3"); t.setAttribute("paint-order", "stroke");
-        t.textContent = zn.name; svg.append(t);
+
       }
       for (const p of points) {
         const q = px(p.lat, p.lon, z), x = q.x - left, y = q.y - top;

@@ -7,10 +7,12 @@
   const POIS = ["Creek crossing", "Viewpoint", "Campsite", "Lake or river", "Waterfall", "Parking/staging area", "Water source", "Lookout tower"];
   const ROADS = ["Forest Road 12", "Highway 89", "Barker Pass Road", "Rubicon Road", "Mosquito Ridge Road", "Hobart Mills Road"];
   const DESC = "Tahoe National Forest, mixed pine and fir above the lake, with granite outcrops and seasonal creeks.";
+  // [name, trails, season, longest mi, best day, best week, best month, streak, POIs, average level]
   const FAKE_SCOUTS = [
-    ["TahoeTess", 214, 61, 6.4, 17, 38, 12, 4.8], ["RidgeRunner", 188, 74, 5.9, 19, 41, 11, 6.1], ["DustDevil", 163, 52, 8.1, 14, 30, 9, 7.3],
-    ["PineMarten", 141, 47, 4.2, 12, 27, 8, 3.9], ["GulchGuru", 120, 39, 7.5, 11, 24, 7, 8.4], ["SierraSam", 97, 33, 3.8, 9, 21, 6, 5.5], ["MudMaven", 72, 25, 5.1, 8, 16, 5, 6.8],
-    ["CedarCreek", 64, 22, 4.4, 7, 15, 5, 4.2], ["BoulderBen", 51, 19, 6.9, 6, 12, 4, 7.7], ["SnowlineSue", 43, 16, 3.3, 6, 11, 4, 5.1], ["TrailTroll", 31, 12, 5.6, 5, 9, 3, 6.3], ["Granite", 22, 9, 4.0, 4, 7, 3, 3.5],
+    ["TahoeTess", 214, 61, 6.4, 17, 52, 38, 12, 388, 6.2], ["RidgeRunner", 188, 74, 5.9, 19, 47, 41, 11, 301, 7.4], ["DustDevil", 163, 52, 8.1, 14, 40, 30, 9, 254, 8.3],
+    ["PineMarten", 141, 47, 4.2, 12, 33, 27, 8, 412, 4.9], ["GulchGuru", 120, 39, 7.5, 11, 29, 24, 7, 187, 8.9], ["SierraSam", 97, 33, 3.8, 9, 24, 21, 6, 150, 5.6],
+    ["MudMaven", 72, 25, 5.1, 8, 20, 16, 5, 133, 7.8], ["CedarCreek", 64, 22, 4.4, 7, 18, 15, 5, 96, 5.1], ["BoulderBen", 51, 19, 6.9, 6, 15, 12, 4, 71, 8.1],
+    ["SnowlineSue", 43, 16, 3.3, 6, 13, 11, 4, 88, 4.4], ["TrailTroll", 31, 12, 5.6, 5, 11, 9, 3, 40, 6.7], ["Granite", 22, 9, 4.0, 4, 8, 7, 3, 29, 9.2],
   ];
   const pick = (arr, i) => arr[i % arr.length];
 
@@ -88,8 +90,8 @@
   // Pretend scouts for the Hall of Scouts, only while demo data is in.
   function fakeScouts() {
     if (localStorage.getItem("tn-demo") !== "1") return [];
-    return FAKE_SCOUTS.map(([username, trails, season, longest, bestDay, bestMonth, streak], i) => ({
-      id: `demo${i}`, username, trails, season, miles: Math.round(trails * 3.7), longest, bestDay, bestMonth, streak,
+    return FAKE_SCOUTS.map(([username, trails, season, longest, bestDay, bestWeek, bestMonth, streak, pois, avgLevel], i) => ({
+      id: `demo${i}`, username, trails, season, miles: Math.round(trails * 3.7), longest, bestDay, bestWeek, bestMonth, streak, pois, avgLevel,
     }));
   }
 

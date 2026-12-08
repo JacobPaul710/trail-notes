@@ -501,11 +501,12 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .hall[data-theme="arcade"] .hall-scroll::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: repeating-linear-gradient(rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px); }
 .hall-title { text-align: center; font-size: 22px; color: var(--title); margin: 2px 0; }
 .hall-sub { text-align: center; font-size: 12px; margin-bottom: 12px; }
-.hall-themes { display: flex; justify-content: center; gap: 6px; margin-bottom: 10px; }
-.hall-themes button { font: inherit; font-size: 11px; padding: 4px 8px; border: 2px solid var(--edge); background: transparent; color: var(--text); text-shadow: inherit; cursor: pointer; }
-.hall-themes button[aria-pressed="true"] { background: var(--tabon); color: var(--tabonfg); text-shadow: none; }
-.hall-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
-.hall-tab { font: inherit; font-size: 12px; padding: 6px 8px; border: 2px solid var(--edge); background: var(--tabbg); color: var(--tabfg); text-shadow: inherit; cursor: pointer; }
+.hall-themes { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 10px; }
+.hall-themes button { font: inherit; font-size: 12px; padding: 6px 14px; border: 2px solid var(--edge); background: transparent; color: var(--text); text-shadow: inherit; cursor: pointer; text-align: center; }
+.hall-theme-list { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 220px; }
+.hall-theme-list button[aria-checked="true"] { background: var(--tabon); color: var(--tabonfg); text-shadow: none; }
+.hall-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 12px; }
+.hall-tab { font: inherit; font-size: 12px; padding: 8px 4px; text-align: center; border: 2px solid var(--edge); background: var(--tabbg); color: var(--tabfg); text-shadow: inherit; cursor: pointer; }
 .hall-tab[aria-selected="true"] { background: var(--tabon); color: var(--tabonfg); text-shadow: none; }
 .hall-table { border: var(--frame); background: var(--panel); }
 .hall-head, .hall-row-main { display: flex; gap: 8px; padding: 8px; font-size: 14px; align-items: center; }

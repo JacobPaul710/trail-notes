@@ -343,15 +343,23 @@
   const hallTheme = () => { try { const t = localStorage.getItem("tn-hall-theme"); return HALL_THEMES.some(([k]) => k === t) ? t : "mmorpg"; } catch (e) { return "mmorpg"; } };
   const applyHallTheme = () => { $("view-hall").dataset.theme = hallTheme(); };
   function hallThemePicker() {
-    const row = el("div", "hall-themes");
-    for (const [k, label] of HALL_THEMES) {
-      const b = el("button", "", label); b.type = "button"; b.setAttribute("aria-pressed", String(hallTheme() === k));
-      b.addEventListener("click", () => { try { localStorage.setItem("tn-hall-theme", k); } catch (e) { /* ignore */ } applyHallTheme(); hallBoard(); });
-      row.append(b);
+    const wrap = el("div", "hall-themes");
+    const current = HALL_THEMES.find(([k]) => k === hallTheme());
+    const btn = el("button", "hall-theme-btn", `Theme: ${current[1]}`); btn.type = "button"; btn.setAttribute("aria-haspopup", "true"); btn.setAttribute("aria-expanded", String(!!hall.themeOpen));
+    btn.addEventListener("click", () => { hall.themeOpen = !hall.themeOpen; hallBoard(); });
+    wrap.append(btn);
+    if (hall.themeOpen) {
+      const list = el("div", "hall-theme-list"); list.setAttribute("role", "radiogroup");
+      for (const [k, label] of HALL_THEMES) {
+        const b = el("button", "", label); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(hallTheme() === k));
+        b.addEventListener("click", () => { try { localStorage.setItem("tn-hall-theme", k); } catch (e) { /* ignore */ } hall.themeOpen = false; applyHallTheme(); hallBoard(); });
+        list.append(b);
+      }
+      wrap.append(list);
     }
-    return row;
+    return wrap;
   }
-  const fmtVal = (tab, s) => tab.unit === "mi" ? `${Number(s[tab.field]).toLocaleString(undefined, { maximumFractionDigits: 2 })} mi` : `${s[tab.field]}`;
+  const fmtVal = (tab, s) => tab.unit === "mi" ? `${Number(s[tab.field]).toLocaleString(undefined, { maximumFractionDigits: 2 })} mi` : tab.unit === "level" ? Number(s[tab.field]).toFixed(1) : `${s[tab.field]}`;
   async function myStats() { return TN.board.computeStats(await db.all("areacards")); }
 
   /** Send this scout's numbers (quietly). Needs a username, a Firebase sign-in and signal. */
@@ -429,7 +437,7 @@
       tabs.append(b);
     }
     const table = el("div", "hall-table");
-    const head = el("div", "hall-head"); head.append(el("span", "hall-r", "Rank"), el("span", "hall-n", "Name"), el("span", "", tab.unit === "mi" ? "Miles" : "Trails"));
+    const head = el("div", "hall-head"); head.append(el("span", "hall-r", "Rank"), el("span", "hall-n", "Name"), el("span", "", tab.unit === "mi" ? "Miles" : tab.unit === "POIs" ? "POIs" : tab.unit === "level" ? "Avg level" : "Trails"));
     table.append(head);
     if (!rows.length) table.append(el("p", "hall-msg", "No scores yet. Finish a trail and sync to get on the board."));
     for (const s of rows) {
@@ -453,7 +461,7 @@
     const tile = (v, label) => { const t = el("div", "hall-tile"); t.append(el("b", "", String(v)), el("span", "", label)); return t; };
     const tiles = el("div", "hall-tiles");
     tiles.append(tile(s.trails || 0, "Trails"), tile(s.season || 0, `${B.SEASON} season`), tile(Number(s.miles || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }), "Miles"),
-      tile(s.longest || 0, "Longest run (mi)"), tile(s.bestDay || 0, "Best day"), tile(s.bestMonth || 0, "Best month"), tile(s.streak || 0, "Day streak"));
+      tile(s.longest || 0, "Longest trail (mi)"), tile(s.bestDay || 0, "Best day"), tile(s.bestWeek || 0, "Best week"), tile(s.bestMonth || 0, "Best month"), tile(s.pois || 0, "POIs"), tile(Number(s.avgLevel || 0).toFixed(1), "Avg level"), tile(s.streak || 0, "Day streak"));
     const ranks = el("div", "hall-ranks");
     for (const t of B.TABS) {
       const r = B.rank(hall.scouts, t.field).find((x) => x.id === s.id);

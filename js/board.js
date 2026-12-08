@@ -21,12 +21,18 @@
   function computeStats(cards, now = Date.now()) {
     const done = (cards || []).filter(counts);
     const perDay = new Map(), perMonth = new Map();
-    let miles = 0, longest = 0, season = 0;
+    let miles = 0, longest = 0, season = 0, pois = 0, levelSum = 0, levelN = 0;
+    const perWeek = new Map();
     for (const c of done) {
       const m = c.miles > 0 ? Number(c.miles) : 0;
       miles += m;
       if (m > longest) longest = m;
       if (new Date(c.finishedAt).getFullYear() === SEASON) season++;
+      pois += (c.pois || []).length;
+      const lv = c.answers && c.answers.level && c.answers.level.status === "answered" ? parseInt(String(c.answers.level.value).replace(/\D/g, ""), 10) : 0;
+      if (lv > 0) { levelSum += lv; levelN++; }
+      const w = new Date(c.finishedAt); w.setHours(0, 0, 0, 0); w.setDate(w.getDate() - ((w.getDay() + 6) % 7));   // the week starts Monday
+      perWeek.set(dayKey(w.getTime()), (perWeek.get(dayKey(w.getTime())) || 0) + 1);
       perDay.set(dayKey(c.finishedAt), (perDay.get(dayKey(c.finishedAt)) || 0) + 1);
       perMonth.set(monthKey(c.finishedAt), (perMonth.get(monthKey(c.finishedAt)) || 0) + 1);
     }
@@ -37,15 +43,17 @@
     while (perDay.has(dayKey(d.getTime()))) { streak++; d.setDate(d.getDate() - 1); }
     return {
       trails: done.length, season, miles: Math.round(miles * 100) / 100, longest: Math.round(longest * 100) / 100,
-      bestDay: Math.max(0, ...perDay.values()), bestMonth: Math.max(0, ...perMonth.values()), streak,
+      bestDay: Math.max(0, ...perDay.values()), bestWeek: Math.max(0, ...perWeek.values()), pois, avgLevel: levelN ? Math.round((levelSum / levelN) * 10) / 10 : 0, bestMonth: Math.max(0, ...perMonth.values()), streak,
     };
   }
 
   const TABS = [
-    { id: "longest", label: "Longest run", field: "longest", unit: "mi" },
-    { id: "season", label: `${SEASON} season total`, field: "season", unit: "trails" },
+    { id: "longest", label: "Longest trail", field: "longest", unit: "mi" },
     { id: "day", label: "Most in a day", field: "bestDay", unit: "trails" },
+    { id: "week", label: "Most in a week", field: "bestWeek", unit: "trails" },
     { id: "month", label: "Most in a month", field: "bestMonth", unit: "trails" },
+    { id: "pois", label: "Most POIs", field: "pois", unit: "POIs" },
+    { id: "tough", label: "Toughest terrain", field: "avgLevel", unit: "level" },
   ];
   /** Rows for one tab: highest first, ties broken by name, scouts with 0 left out. Adds rank. */
   function rank(scouts, field) {

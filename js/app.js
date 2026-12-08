@@ -427,6 +427,7 @@
   }
 
   function hallBoard() {
+    hall.inProfile = false;
     const B = TN.board;
     const tab = B.TABS.find((t) => t.id === hall.tab) || B.TABS[0];
     const rows = B.rank(hall.scouts, tab.field);
@@ -468,8 +469,8 @@
       const r = B.rank(hall.scouts, t.field).find((x) => x.id === s.id);
       ranks.append(el("div", "", `${t.label}: ${r ? `#${r.rank} of ${hall.scouts.length}` : "not ranked yet"}`));
     }
-    const back = el("button", "hall-btn", "Back to the board"); back.type = "button"; back.addEventListener("click", hallBoard);
-    body.replaceChildren(el("div", "hall-title", s.username), el("div", "hall-sub", "Scout profile"), tiles, ranks, back);
+    hall.inProfile = true;
+    body.replaceChildren(el("div", "hall-title", s.username), el("div", "hall-sub", "Scout profile"), tiles, ranks);
   }
 
   async function runSync(quiet) {
@@ -2648,8 +2649,8 @@
       await renderAreas();
       toast("Demo data removed.");
     });
-    $("hall-open").addEventListener("click", () => { setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
-    $("hall-back").addEventListener("click", () => { show("areas"); });
+    $("hall-open").addEventListener("click", () => { hall.inProfile = false; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
+    $("hall-back").addEventListener("click", () => { if (hall.inProfile) hallBoard(); else show("areas"); });   // from a profile, Back returns to the board
     $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); toast("Signed out of Google."); });
     $("drawer-signin").addEventListener("click", () => drive.signIn(true));   // always lets you pick the account
     const back = drive.handleReturn();

@@ -428,6 +428,7 @@
 
   function hallBoard() {
     hall.inProfile = false;
+    $("hall-back").querySelector("span").textContent = "Home";
     const B = TN.board;
     const tab = B.TABS.find((t) => t.id === hall.tab) || B.TABS[0];
     const rows = B.rank(hall.scouts, tab.field);
@@ -470,6 +471,7 @@
       ranks.append(el("div", "", `${t.label}: ${r ? `#${r.rank} of ${hall.scouts.length}` : "not ranked yet"}`));
     }
     hall.inProfile = true;
+    $("hall-back").querySelector("span").textContent = "Back";
     body.replaceChildren(el("div", "hall-title", s.username), el("div", "hall-sub", "Scout profile"), tiles, ranks);
   }
 
@@ -2649,7 +2651,7 @@
       await renderAreas();
       toast("Demo data removed.");
     });
-    $("hall-open").addEventListener("click", () => { hall.inProfile = false; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
+    $("hall-open").addEventListener("click", () => { hall.inProfile = false; $("hall-back").querySelector("span").textContent = "Home"; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
     $("hall-back").addEventListener("click", () => { if (hall.inProfile) hallBoard(); else show("areas"); });   // from a profile, Back returns to the board
     $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); toast("Signed out of Google."); });
     $("drawer-signin").addEventListener("click", () => drive.signIn(true));   // always lets you pick the account

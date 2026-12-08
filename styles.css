@@ -586,10 +586,10 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .view.admin .btn-primary { border-radius: 2px; }
 .zmap { position: relative; overflow: hidden; width: 100%; background: #0b0f14; border: 1px solid #1f3a4d; }
 .zmap-tiles img { position: absolute; width: 256px; height: 256px; max-width: none; filter: invert(1) hue-rotate(180deg) brightness(.85) saturate(.6); user-select: none; }
-.zmap-pin { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #0b0f14; }
+.zmap-pin { position: absolute; width: var(--dot, 14px); height: var(--dot, 14px); margin: calc(var(--dot, 14px) / -2) 0 0 calc(var(--dot, 14px) / -2); border-width: 1.5px; border: 2px solid #0b0f14; }
 .zmap-pin.zone { background: #f0a500; border-radius: 2px; }
 .zmap-pin.scout { background: #4fd1e8; border-radius: 50%; }
-.zmap-pin span { position: absolute; left: 14px; top: -3px; white-space: nowrap; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.zmap-pin span { position: absolute; left: calc(var(--dot, 14px) + 2px); top: -3px; white-space: nowrap; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .zmap-att { position: absolute; right: 4px; bottom: 2px; font-size: 9px; color: #9fb3c8; background: rgba(0,0,0,.5); padding: 0 3px; }
 .plan-card.center label { text-align: center; align-items: stretch; }
 .plan-card.center input { text-align: center; }
@@ -603,7 +603,7 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .zmap-ctl { position: absolute; left: 6px; top: 6px; display: flex; flex-direction: column; gap: 4px; }
 .zmap-ctl button { width: 34px; height: 34px; border-radius: 2px; border: 1px solid #1f3a4d; background: #111a23; color: #f0a500; font-size: 20px; line-height: 1; cursor: pointer; }
 .zmap-pin.scout { box-shadow: 0 0 0 0 rgba(79, 209, 232, .8); animation: zping 1.8s ease-out infinite; }
-@keyframes zping { 0% { box-shadow: 0 0 0 0 rgba(79, 209, 232, .85); } 70% { box-shadow: 0 0 0 16px rgba(79, 209, 232, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 209, 232, 0); } }
+@keyframes zping { 0% { box-shadow: 0 0 0 0 rgba(79, 209, 232, .85); } 70% { box-shadow: 0 0 0 calc(var(--dot, 14px) * 1.1) rgba(79, 209, 232, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 209, 232, 0); } }
 @media (prefers-reduced-motion: reduce) { .zmap-pin.scout { animation: none; } }
 
 .drawer-note .acct-lead { display: block; }

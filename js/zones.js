@@ -5,26 +5,27 @@
   const MANAGERS = () => ((root.TN && root.TN.config && root.TN.config.MANAGERS) || []).map((e) => String(e).toLowerCase());
   const isManagerEmail = (email) => !!email && MANAGERS().includes(String(email).toLowerCase());
 
-  // MOCK zones for the beta (hard-coded; the real ones will come from onX later). poly = corner points [lat, lon]. days = days of work.
+  // MOCK zones for the beta (hard-coded and roughly where they really are, none overlapping; the real ones will come from onX later).
+  // box(south, north, west, east) -> corner points [lat, lon]. days = days of work.
+  const box = (s, n, w, e) => [[n, w], [n, e], [s, e], [s, w]];
   const ZONES = [
-    { name: "Mount Hood North", color: "#e05252", days: 5, poly: [[45.62, -121.9], [45.62, -121.45], [45.42, -121.35], [45.38, -121.75]] },
-    { name: "Mount Hood South", color: "#f0a500", days: 5, poly: [[45.38, -121.75], [45.42, -121.35], [45.2, -121.25], [45.1, -121.6], [45.2, -121.85]] },
-    { name: "Tillamook", color: "#3fb950", days: 5, poly: [[45.7, -123.95], [45.7, -123.5], [45.3, -123.45], [45.25, -123.9]] },
-    { name: "Trinity Forest", color: "#a371f7", days: 5, poly: [[41.1, -123.2], [41.1, -122.6], [40.7, -122.5], [40.6, -123.1]] },
-    { name: "Gold Lake", color: "#f778ba", days: 5, poly: [[43.75, -122.2], [43.75, -121.8], [43.5, -121.75], [43.45, -122.15]] },
-    { name: "Tahoe", color: "#58a6ff", days: 5, poly: [[39.4, -120.4], [39.4, -119.9], [38.8, -119.85], [38.8, -120.3]] },
+    { name: "Mount Hood A", color: "#e05252", days: 5, poly: box(45.3, 45.8, -122.0, -121.3) },
+    { name: "Mount Hood B", color: "#ff9b71", days: 5, poly: box(44.8, 45.3, -122.0, -121.3) },
+    { name: "Tillamook", color: "#2bb5a5", days: 5, poly: box(45.2, 45.8, -123.95, -123.4) },
+    { name: "Gifford A", color: "#3fb950", days: 5, poly: box(46.25, 46.65, -122.2, -121.5) },
+    { name: "Gifford B", color: "#8be08e", days: 5, poly: box(45.85, 46.25, -122.2, -121.5) },
+    { name: "Klamath", color: "#d29922", days: 5, poly: box(41.4, 42.2, -123.4, -122.6) },
+    { name: "Trinity", color: "#a371f7", days: 5, poly: box(40.4, 41.2, -123.5, -122.7) },
+    { name: "Mendocino", color: "#79c0ff", days: 5, poly: box(39.2, 40.0, -123.3, -122.5) },
+    { name: "Gold Lake", color: "#f778ba", days: 5, poly: box(39.45, 39.95, -120.9, -120.3) },
+    { name: "Tahoe", color: "#58a6ff", days: 5, poly: box(38.85, 39.35, -120.4, -119.8) },
+    { name: "Yosemite", color: "#ffa657", days: 5, poly: box(37.45, 38.25, -119.95, -119.15) },
   ];
-  // Draw the zones about three times as big (area), and nudge the two Mount Hood zones apart so they don't overlap.
-  const SIZE = Math.sqrt(3), NUDGE = { "Mount Hood North": 0.12, "Mount Hood South": -0.12 };
-  for (const z of ZONES) {
-    const cLat = z.poly.reduce((t, q) => t + q[0], 0) / z.poly.length, cLon = z.poly.reduce((t, q) => t + q[1], 0) / z.poly.length;
-    z.poly = z.poly.map(([la, lo]) => [cLat + (la - cLat) * SIZE + (NUDGE[z.name] || 0), cLon + (lo - cLon) * SIZE]);
-  }
   for (const z of ZONES) z.pt = { lat: z.poly.reduce((t, p) => t + p[0], 0) / z.poly.length, lon: z.poly.reduce((t, p) => t + p[1], 0) / z.poly.length };
   // MOCK scouts shown on the map in the beta (remove with the mock zones).
   const MOCK_SCOUTS = [
-    { label: "Scout1", lat: 45.6, lon: -121.6 }, { label: "Scout2", lat: 45.1, lon: -121.55 }, { label: "Scout3", lat: 45.5, lon: -123.7 },
-    { label: "Scout4", lat: 40.85, lon: -122.8 }, { label: "Scout5", lat: 39.1, lon: -120.1 },
+    { label: "Scout1", lat: 45.55, lon: -121.65 }, { label: "Scout2", lat: 45.05, lon: -121.65 }, { label: "Scout3", lat: 45.5, lon: -123.7 },
+    { label: "Scout4", lat: 40.8, lon: -123.1 }, { label: "Scout5", lat: 39.1, lon: -120.1 },
   ];
 
   const rad = (d) => (d * Math.PI) / 180;

@@ -2278,7 +2278,7 @@
     d.classList.toggle("open", open);
     d.setAttribute("aria-hidden", String(!open));
     $("scrim").hidden = !open;
-    if (open) (d.querySelector("button:not([hidden])")).focus({ preventScroll: true });
+    if (open) { document.dispatchEvent(new Event("tn-drawer-open")); (d.querySelector("button:not([hidden])")).focus({ preventScroll: true }); }
   }
 
   function wireSwipe() {
@@ -2638,6 +2638,20 @@
       } finally { verBusy = false; }
     }
     document.querySelectorAll(".ver-hit").forEach((b) => b.addEventListener("click", checkForUpdate));
+    // The side-menu button that shows only when a newer version is published.
+    async function refreshUpdateBtn() {
+      const b = $("newver-btn");
+      if (!navigator.onLine) return;
+      try {
+        const res = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const theirs = verNum((await res.json()).version), mine = verNum($("app-version").textContent);
+        b.hidden = !(theirs.length === 3 && !theirs.some(Number.isNaN) && verNewer(theirs, mine));
+      } catch (e) { /* leave it as it was */ }
+    }
+    $("newver-btn").addEventListener("click", () => { setDrawer(false); checkForUpdate(); });
+    document.addEventListener("tn-drawer-open", refreshUpdateBtn);
+    refreshUpdateBtn();
     $("seed-btn").addEventListener("click", async () => {
       setDrawer(false);
       if (prompt("Password") !== "admin") return;

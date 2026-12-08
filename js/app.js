@@ -636,6 +636,70 @@
   }
   function openView(name) { if (name === "plan") renderPlan(); else if (name === "manager") renderManager(); else if (name === "hall") { applyHallTheme(); show("hall"); renderHall(); } }
 
+  /**
+   * At sync: asks for the POI photos (from the camera roll), shrinks them, groups them by the day they were taken,
+   * lets you untick any, and sends them to Drive ("Trail Notes / POI photos / <day>") for the Trail Engine to file.
+   * Returns how many were sent. Never blocks the trail sync.
+   */
+  function poiPhotoStep() {
+    return new Promise((resolve) => {
+      const P = TN.poiPhotos;
+      const done = (n) => { closeSheet(); resolve(n || 0); };
+      const input = el("input"); input.type = "file"; input.accept = "image/*"; input.multiple = true; input.hidden = true;
+      const ask = el("div");
+      ask.append(el("p", "confirm-text", "Pick the POI photos for the trails you're sending. They come from your camera roll."));
+      const row = el("div", "confirm-row");
+      const none = el("button", "btn-ghost slim", "No photos"); none.type = "button"; none.addEventListener("click", () => done(0));
+      const pick = el("button", "btn-primary slim", "Choose photos"); pick.type = "button"; pick.addEventListener("click", () => input.click());
+      row.append(none, pick); ask.append(row, input);
+      openSheet("POI photos", ask, { noClose: true, center: true });
+      input.addEventListener("change", async () => {
+        const files = [...input.files];
+        if (!files.length) return;
+        const wait = el("div"); wait.append(el("p", "confirm-text", "Getting your photos ready…"));
+        openSheet("POI photos", wait, { noClose: true, center: true });
+        try {
+          const items = [];
+          for (const f of files) items.push({ day: await P.takenDay(f), name: f.name || `photo-${items.length + 1}.jpg`, blob: await P.shrink(f), on: true });
+          items.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+          const review = el("div"); const urls = [];
+          const send = el("button", "btn-primary slim"); send.type = "button";
+          const count = () => { const n = items.filter((x) => x.on).length; send.textContent = `Send ${plural(n, "photo", "photos")}`; send.disabled = !n; };
+          for (const day of [...new Set(items.map((x) => x.day))]) {
+            const mine = items.filter((x) => x.day === day);
+            const [y, m, d] = day.split("-").map(Number);
+            review.append(el("span", "small-label", `${new Date(y, m - 1, d).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" })} · ${plural(mine.length, "photo", "photos")}`));
+            const grid = el("div", "poi-thumbs");
+            for (const it of mine) {
+              const b = el("button", "poi-thumb on"); b.type = "button"; b.setAttribute("aria-pressed", "true");
+              const img = el("img"); img.alt = ""; const u = URL.createObjectURL(it.blob); urls.push(u); img.src = u;
+              b.append(img, el("span", "poi-tick", "\u2713"));
+              b.addEventListener("click", () => { it.on = !it.on; b.classList.toggle("on", it.on); b.setAttribute("aria-pressed", String(it.on)); count(); });
+              grid.append(b);
+            }
+            review.append(grid);
+          }
+          const r2 = el("div", "confirm-row");
+          const skip = el("button", "btn-ghost slim", "Skip"); skip.type = "button"; skip.addEventListener("click", () => { urls.forEach(URL.revokeObjectURL); done(0); });
+          send.addEventListener("click", async () => {
+            const chosen = items.filter((x) => x.on);
+            send.disabled = skip.disabled = true; send.textContent = "Sending…";
+            try {
+              let n = 0;
+              await drive.uploadPhotos(chosen, () => { n++; send.textContent = `Sending ${n} of ${chosen.length}…`; });
+              urls.forEach(URL.revokeObjectURL); done(chosen.length);
+            } catch (e) {
+              urls.forEach(URL.revokeObjectURL); closeSheet();
+              notice("POI photos", e.code === "AUTH" ? "Google sign-in ran out. Your trails will still send; add the photos again after signing in." : `The photos didn't send. ${e.message}`, undefined, () => resolve(0));
+            }
+          });
+          r2.append(skip, send); review.append(r2); count();
+          openSheet("Tick the photos to send", review, { noClose: true });
+        } catch (e) { closeSheet(); notice("POI photos", "Couldn't read those photos.", undefined, () => resolve(0)); }
+      });
+    });
+  }
+
   async function runSync(quiet) {
     if (state.syncing) return;
     if (!navigator.onLine) { if (!quiet) notice("No signal", "Sync needs signal. Your trails are safe on this phone and will send when you're back online."); return; }
@@ -652,6 +716,7 @@
       if (!quiet) notice("Nothing to send", all.some((c) => c.syncedAt) ? "Everything is already in your Drive." : "Nothing to send yet. Trails go to Drive once you've started on them.");
       return;
     }
+    const photosSent = quiet ? 0 : await poiPhotoStep();
     state.syncing = true;
     state.syncError = "";
     $("sync-btn").disabled = true;
@@ -670,7 +735,7 @@
       let sheetNote = "";
       try { sheetNote = await markTrackedOnSheets(files.map((f) => f.card)); } catch (e) { sheetNote = ""; }
       const who = drive.account();
-      const msg = `Sent ${plural(todo.length, "trail", "trails")} to the Trail Notes folder in your Google Drive${who ? ` (${who})` : ""}. To check, open Drive and look for that folder.${sheetNote}`;
+      const msg = `Sent ${plural(todo.length, "trail", "trails")} to the Trail Notes folder in your Google Drive${who ? ` (${who})` : ""}. To check, open Drive and look for that folder.${sheetNote}${photosSent ? ` Also sent ${plural(photosSent, "POI photo", "POI photos")}.` : ""}`;
       if (quiet) toast(`Synced ${plural(todo.length, "trail", "trails")} to Drive`);
       else notice("Synced", msg, driveLink("Open in Drive"));
     } catch (e) {

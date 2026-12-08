@@ -121,6 +121,42 @@
     });
   }
 
+  /** A folder inside another one (made if it isn't there). */
+  async function subfolder(parent, name) {
+    const q = `name='${esc(name)}' and mimeType='application/vnd.google-apps.folder' and trashed=false and '${parent}' in parents`;
+    const found = await call(`${API}?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`);
+    if (found.files && found.files[0]) return found.files[0].id;
+    const made = await call(`${API}?fields=id`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder", parents: [parent] }),
+    });
+    return made.id;
+  }
+  async function putPhoto(folder, name, blob) {
+    const q = `name='${esc(name)}' and '${folder}' in parents and trashed=false`;
+    const found = await call(`${API}?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`);
+    const existing = found.files && found.files[0] && found.files[0].id;
+    const boundary = "tn" + Math.random().toString(36).slice(2);
+    const meta = existing ? { name } : { name, parents: [folder] };
+    const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${blob.type || "image/jpeg"}\r\n\r\n`, blob, `\r\n--${boundary}--`]);
+    await call(`${UP}${existing ? `/${existing}` : ""}?uploadType=multipart&fields=id`, {
+      method: existing ? "PATCH" : "POST",
+      headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+      body,
+    });
+  }
+  /** POI photos wait in "Trail Notes / POI photos / <day>" until the Trail Engine files them with their day. items = [{ day: "2026-06-21", name, blob }]. */
+  async function uploadPhotos(items, onEach) {
+    const top = await subfolder(await folderId(), "POI photos");
+    const days = new Map();
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!days.has(it.day)) days.set(it.day, await subfolder(top, it.day));
+      await putPhoto(days.get(it.day), it.name, it.blob);
+      onEach && onEach(i);
+    }
+  }
+
   /** Signed in with permission to edit sheets? (Older sign-ins only had Drive.) */
   const canEditSheets = () => { const t = stored(); return !!(t && /auth\/spreadsheets/.test(t.scope || "")); };
 
@@ -177,5 +213,5 @@
     }
   }
 
-  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
+  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
 })(self);

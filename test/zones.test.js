@@ -32,3 +32,22 @@ test("match uses real road times when given", () => {
   const r = Zn.match({ pt: home, maxHours: 2, days: 3 }, zones, [{ miles: 20, hours: 0.5 }, { miles: 150, hours: 3.5 }]);
   assert.deepEqual(r.map((x) => x.name), ["Near"]);
 });
+
+test("POI photos: reads the day a JPEG was taken", () => {
+  require("../js/poiphotos.js");
+  const P = globalThis.TN.poiPhotos;
+  const date = "2026:06:21 10:15:00\0";
+  // tiny JPEG: SOI, APP1(Exif, little-endian TIFF, IFD0 -> Exif IFD -> DateTimeOriginal)
+  const tiff = Buffer.alloc(8 + 2 + 12 + 4 + 2 + 12 + 4 + date.length);
+  tiff.write("II", 0); tiff.writeUInt16LE(42, 2); tiff.writeUInt32LE(8, 4);
+  tiff.writeUInt16LE(1, 8); tiff.writeUInt16LE(0x8769, 10); tiff.writeUInt16LE(4, 12); tiff.writeUInt32LE(1, 14); tiff.writeUInt32LE(26, 18); tiff.writeUInt32LE(0, 22);
+  tiff.writeUInt16LE(1, 26); tiff.writeUInt16LE(0x9003, 28); tiff.writeUInt16LE(2, 30); tiff.writeUInt32LE(date.length, 32); tiff.writeUInt32LE(44, 36); tiff.writeUInt32LE(0, 40);
+  tiff.write(date, 44, "latin1");
+  const app1 = Buffer.concat([Buffer.from("Exif\0\0"), tiff]);
+  const head = Buffer.alloc(6); head.writeUInt16BE(0xffd8, 0); head.writeUInt16BE(0xffe1, 2); head.writeUInt16BE(app1.length + 2, 4);
+  const jpg = Buffer.concat([head, app1]);
+  const ab = jpg.buffer.slice(jpg.byteOffset, jpg.byteOffset + jpg.length);
+  assert.deepEqual(P.exifDate(ab), { y: 2026, m: 6, d: 21 });
+  assert.equal(P.dayKey({ y: 2026, m: 6, d: 1 }), "2026-06-01");
+  assert.equal(P.exifDate(new ArrayBuffer(10)), null);
+});

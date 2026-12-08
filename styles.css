@@ -605,3 +605,7 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .zmap-pin.scout { box-shadow: 0 0 0 0 rgba(79, 209, 232, .8); animation: zping 1.8s ease-out infinite; }
 @keyframes zping { 0% { box-shadow: 0 0 0 0 rgba(79, 209, 232, .85); } 70% { box-shadow: 0 0 0 16px rgba(79, 209, 232, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 209, 232, 0); } }
 @media (prefers-reduced-motion: reduce) { .zmap-pin.scout { animation: none; } }
+
+.drawer-note .acct { color: var(--title); font-weight: 700; word-break: break-all; }
+.drawer-btn.signout { color: #d9534f; border-color: color-mix(in srgb, #d9534f 55%, transparent); background: color-mix(in srgb, #d9534f 8%, transparent); }
+#home-new-sheet { margin-top: 10px; }

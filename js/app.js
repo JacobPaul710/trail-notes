@@ -302,7 +302,10 @@
     if (vurl) view.href = vurl;
     const g = $("drawer-google");
     if (g) {
-      g.textContent = drive.linked() ? `Signed in${drive.account() ? ` as ${drive.account()}` : ""}. Trails save to the Trail Notes folder in your Drive.` : "Not signed in.";
+      g.textContent = "";
+      if (!drive.linked()) g.textContent = "Not signed in.";
+      else if (drive.account()) { g.append("Signed in as ", Object.assign(document.createElement("strong"), { className: "acct", textContent: drive.account() })); }
+      else g.textContent = "Signed in.";
       $("drawer-signout").hidden = !drive.linked();
       $("drawer-signin").hidden = drive.linked();
     }
@@ -976,8 +979,6 @@
     const linked = !!state.sheetLink;
     $("sheet-unlinked").hidden = linked;
     $("sheet-linked").hidden = !linked;
-    $("drawer-sheet").textContent = linked ? `Linked. ${state.sheetError ? "Can't be read right now." : state.sheetCheckedAt ? `Last checked ${dayClock(state.sheetCheckedAt)}.` : ""}` : "Not linked yet. Link it on the Home screen.";
-    $("drawer-change-link").hidden = !linked;
     if (!linked) return;
     // is it still linked? green = read fine last time; red = couldn't read it; amber = not checked yet
     const dot = $("sheet-dot");
@@ -2573,7 +2574,7 @@
     $("paste-btn").addEventListener("click", pasteFromClipboard);
     $("home-link-btn").addEventListener("click", linkFromHome);
     $("sheet-refresh").addEventListener("click", () => refreshSheetAreas(true));
-    $("drawer-change-link").addEventListener("click", async () => {
+    $("home-new-sheet").addEventListener("click", async () => {
       state.sheetLink = "";
       state.sheetAreas = [];
       state.sheetCounts = {};
@@ -2582,7 +2583,6 @@
       await db.del("kv", "sheetLink").catch(() => {});
       await db.del("kv", "sheetCheckedAt").catch(() => {});
       $("home-link").value = "";
-      setDrawer(false);
       await renderAreas();
       show("areas");
       $("home-link").focus();

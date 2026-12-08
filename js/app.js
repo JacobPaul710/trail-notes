@@ -2610,8 +2610,12 @@
       if (reg) {
         if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("controllerchange", () => { swapped = true; }, { once: true });
         reg.update().catch(() => {});
-        for (let i = 0; i < 24 && !swapped; i++) await new Promise((r) => setTimeout(r, 250));   // the normal update path reloads on its own
-        if (swapped) return;
+        let sent = false;
+        for (let i = 0; i < 80 && !swapped; i++) {   // up to 20 seconds for the new version to finish downloading
+          if (reg.waiting && !sent) { sent = true; reg.waiting.postMessage({ type: "SKIP_WAITING" }); }   // the new version only takes over now, because you asked
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        if (swapped) return;   // the app reloads on its own right after this
       }
       // Fallback: throw away the saved copy of the app files (never the speech model) and reload from the network.
       try { for (const k of await caches.keys()) if (/^trail-notes-v/.test(k)) await caches.delete(k); } catch (e) { /* ignore */ }

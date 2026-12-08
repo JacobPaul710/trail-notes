@@ -606,6 +606,7 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 @keyframes zping { 0% { box-shadow: 0 0 0 0 rgba(79, 209, 232, .85); } 70% { box-shadow: 0 0 0 16px rgba(79, 209, 232, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 209, 232, 0); } }
 @media (prefers-reduced-motion: reduce) { .zmap-pin.scout { animation: none; } }
 
-.drawer-note .acct { color: var(--title); font-weight: 700; word-break: break-all; }
+.drawer-note .acct-lead { display: block; }
+.drawer-note .acct { display: block; color: var(--title); font-weight: 700; font-size: 12.5px; overflow-wrap: anywhere; }
 .drive-card { padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 5%, transparent); }
 #home-new-sheet { margin-top: 10px; }

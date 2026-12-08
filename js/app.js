@@ -397,6 +397,7 @@
       await B.push(mine.username, await myStats());
       hall.mine = { ...mine, ...(await myStats()) };
       hall.scouts = (await B.list()).concat(TN.seed.fakeScouts());
+      hall.loadedAt = Date.now();
       hall.open = null;
       hallBoard();
     } catch (e) {
@@ -452,7 +453,7 @@
       }
       table.append(row);
     }
-    body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("div", "hall-sub", `Team of ${hall.scouts.length} ${hall.scouts.length === 1 ? "scout" : "scouts"}`), tabs, table, hallThemePicker());
+    body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("div", "hall-sub", `Team of ${hall.scouts.length} ${hall.scouts.length === 1 ? "scout" : "scouts"}`), tabs, table, el("div", "hall-asof", `Data accurate as of ${new Date(hall.loadedAt || Date.now()).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}`), hallThemePicker());
   }
 
   function hallProfile(s) {

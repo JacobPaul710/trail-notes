@@ -372,7 +372,14 @@
     const B = TN.board;
     if (!B.ready()) return hallMsg("The Hall of Scouts isn't set up yet.");
     if (!navigator.onLine) return hallMsg("The Hall of Scouts needs signal. Try again when you're back online.", "Try again", renderHall);
-    if (!drive.tokenValid()) return hallMsg("Sign in with Google to join the Hall of Scouts. Your Google account is how you sign in and how you recover your name.", "Sign in with Google", () => drive.signIn(true));
+    if (!drive.tokenValid() || !drive.hasScope("openid")) {
+      // Already signed in to Google but the pass ran out: get a fresh one quietly (no screen), then come straight back here.
+      if (drive.linked() && drive.account() && !sessionStorage.getItem("tn-quiet")) {
+        sessionStorage.setItem("tn-quiet", "1"); sessionStorage.setItem("tn-hall-return", "1");
+        return drive.signIn(false, true);
+      }
+      return hallMsg("Sign in with Google to join the Hall of Scouts. Your Google account is how you sign in and how you recover your name.", "Sign in with Google", () => { sessionStorage.setItem("tn-hall-return", "1"); drive.signIn(true); });
+    }
     hallMsg("Loading…");
     try {
       if (!B.signedIn()) await B.signIn(drive.accessToken());
@@ -386,7 +393,6 @@
       hallBoard();
     } catch (e) {
       if (e.code === "AUTH") { B.signOut(); return hallMsg("Your sign-in ran out. Tap to sign in again.", "Sign in with Google", () => drive.signIn(true)); }
-      if (/^Firebase said/.test(e.message || "")) return hallMsg(`${e.message} Signing in with Google again usually fixes this.`, "Sign in with Google again", () => drive.signIn(true));
       hallMsg(e.message || "Something went wrong.", "Try again", renderHall);
     }
   }
@@ -2658,7 +2664,9 @@
     await renderAreas();
     show("areas");
     refreshSheetAreas();   // check the sheet for areas each time the app opens
-    if (back === "signed-in") { toast("Signed in to Google."); drive.fetchAccount().then(() => renderSync()).then(() => runSync(false)); }
+    const toHall = sessionStorage.getItem("tn-hall-return") === "1";
+    if (toHall && back) { sessionStorage.removeItem("tn-hall-return"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); applyHallTheme(); show("hall"); renderHall(); }
+    if (back === "signed-in") { if (!toHall) toast("Signed in to Google."); drive.fetchAccount().then(() => renderSync()).then(() => runSync(false)); }
     else if (back.startsWith("error:")) toast(`Google sign-in didn't work (${back.slice(6)}).`);
     else if (drive.tokenValid() && navigator.onLine) {   // already signed in: send what's waiting
       if (!drive.account()) drive.fetchAccount().then(() => renderSync());

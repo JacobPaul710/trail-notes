@@ -80,7 +80,7 @@
       body: JSON.stringify({ postBody: `access_token=${googleToken}&providerId=google.com`, requestUri: location.origin || "http://localhost", returnSecureToken: true, returnIdpCredential: true }),
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok || !j.idToken) throw new Error((j.error && j.error.message) ? `Firebase said: ${j.error.message}` : "Couldn't sign in to the Hall of Scouts.");
+    if (!res.ok || !j.idToken) throw new Error("Couldn't sign in to the Hall of Scouts.");
     set(AUTH, JSON.stringify({ idToken: j.idToken, refreshToken: j.refreshToken, uid: j.localId, exp: Date.now() + Number(j.expiresIn || 3600) * 1000 }));
     return j.localId;
   }

@@ -29,8 +29,9 @@
   const tokenValid = () => { const t = stored(); return !!(t && t.token && t.exp > Date.now() + 120000); };
   const accessToken = () => { const t = stored(); return t && t.token && tokenValid() ? t.token : ""; };
   const linked = () => get(LINKED) === "1";
+  const hasScope = (w) => { const t = stored(); return !!(t && new RegExp(`(^|\\s)${w}(\\s|$)`).test(t.scope || "")); };
 
-  function signIn(pickAccount) {
+  function signIn(pickAccount, quiet) {
     const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
     set(NONCE, nonce);
     set("tn-google-pending", "1");
@@ -38,7 +39,8 @@
       client_id: cfg().CLIENT_ID, redirect_uri: redirectUri(), response_type: "token",
       scope: cfg().SCOPE, state: nonce,
     });
-    if (pickAccount) q.set("prompt", "select_account");
+    if (quiet && get(EMAIL)) { q.set("prompt", "none"); q.set("login_hint", get(EMAIL)); }   // no screen: Google just hands back a fresh token
+    else if (pickAccount) q.set("prompt", "select_account");
     location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${q}`);
   }
 
@@ -175,5 +177,5 @@
     }
   }
 
-  (root.TN = root.TN || {}).drive = { linked, tokenValid, accessToken, signIn, handleReturn, signOut, upload, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
+  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
 })(self);

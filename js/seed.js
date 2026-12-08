@@ -10,6 +10,7 @@
   const FAKE_SCOUTS = [
     ["TahoeTess", 214, 61, 6.4, 17, 38, 12, 4.8], ["RidgeRunner", 188, 74, 5.9, 19, 41, 11, 6.1], ["DustDevil", 163, 52, 8.1, 14, 30, 9, 7.3],
     ["PineMarten", 141, 47, 4.2, 12, 27, 8, 3.9], ["GulchGuru", 120, 39, 7.5, 11, 24, 7, 8.4], ["SierraSam", 97, 33, 3.8, 9, 21, 6, 5.5], ["MudMaven", 72, 25, 5.1, 8, 16, 5, 6.8],
+    ["CedarCreek", 64, 22, 4.4, 7, 15, 5, 4.2], ["BoulderBen", 51, 19, 6.9, 6, 12, 4, 7.7], ["SnowlineSue", 43, 16, 3.3, 6, 11, 4, 5.1], ["TrailTroll", 31, 12, 5.6, 5, 9, 3, 6.3], ["Granite", 22, 9, 4.0, 4, 7, 3, 3.5],
   ];
   const pick = (arr, i) => arr[i % arr.length];
 

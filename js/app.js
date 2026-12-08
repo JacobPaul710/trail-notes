@@ -2625,6 +2625,7 @@
         if (verNewer(theirs, mine)) {
           if (rec || !$("sheet-wrap").hidden) { toast(`Version ${label(theirs)} is available. Finish what you're doing, then check again.`); return; }
           toast(`Version ${label(theirs)} is available. Updating now.`);
+          try { localStorage.setItem("tn-updating", label(theirs)); } catch (e) { /* ignore */ }
           await fetchNewVersion();
         } else if (verNewer(mine, theirs)) toast(`This copy (${label(mine)}) is newer than the published version (${label(theirs)}).`);
         else toast(`You have the latest version (${label(mine)}).`);
@@ -2671,6 +2672,13 @@
     await renderAreas();
     show("areas");
     refreshSheetAreas();   // check the sheet for areas each time the app opens
+    // After you tapped the version to update: say whether it worked.
+    let wanted = ""; try { wanted = localStorage.getItem("tn-updating") || ""; localStorage.removeItem("tn-updating"); } catch (e) { /* ignore */ }
+    if (wanted) {
+      const now = ((String($("app-version").textContent).match(/\d+\.\d+\.\d+/) || [""])[0]);
+      if (now === wanted) notice("Update complete", `The latest update was installed successfully. You're now on version ${now}.`);
+      else notice("Update didn't finish", `The update to version ${wanted} didn't finish. You're still on version ${now}. Tap the version number to try again.`);
+    }
     const toHall = sessionStorage.getItem("tn-hall-return") === "1";
     if (toHall && back) { sessionStorage.removeItem("tn-hall-return"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); applyHallTheme(); show("hall"); renderHall(); }
     if (back === "signed-in") { if (!toHall) toast("Signed in to Google."); drive.fetchAccount().then(() => renderSync()).then(() => runSync(false)); }

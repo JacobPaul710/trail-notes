@@ -214,9 +214,9 @@ input:focus, textarea:focus { outline: none; border-color: var(--accent); }
 }
 .drawer.open { transform: translateX(0); }
 .drawer.dragging { transition: none; }
-.drawer-head { display: flex; align-items: center; gap: 10px; }
+.drawer-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .drawer-section { display: flex; flex-direction: column; gap: 8px; }
-.drawer-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.drawer-label { text-align: center; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .theme-list { display: flex; flex-direction: column; gap: 6px; }
 .theme-opt { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: transparent; text-align: left; font-size: 15px; cursor: pointer; }
 .theme-opt[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
@@ -264,8 +264,8 @@ input:focus, textarea:focus { outline: none; border-color: var(--accent); }
 .toast { pointer-events: none; position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 72px); transform: translateX(-50%); z-index: 50; max-width: 90vw; padding: 12px 16px; border-radius: 12px; background: var(--title); color: var(--bg); font-size: 14px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
 
 .btn-ghost.wide { width: 100%; height: 50px; font-size: 16px; }
-.drawer-btn.center { text-align: center; }
-.drawer-note { font-size: 13px; color: var(--text); line-height: 1.4; }
+.drawer-btn.center, #drawer-signout, #drawer-signin { text-align: center; }
+.drawer-note { text-align: center; font-size: 13px; color: var(--text); line-height: 1.4; }
 .drawer-note.ready { color: var(--green); }
 .rec-said { font-size: 13px; color: var(--text); line-height: 1.45; padding: 2px 2px 0; }
 .rec-wrap { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
@@ -406,7 +406,7 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .sync-text span { overflow-wrap: anywhere; }
 
 /* theme button + night/day slider (same as Trail Engine) */
-.theme-row { display: flex; align-items: center; gap: 10px; }
+.theme-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .theme-btn { min-height: 40px; width: auto; padding: 0 22px; font-size: 14px; text-align: center; }
 .mode-toggle { position: relative; width: 50px; height: 28px; border-radius: 14px; border: 1px solid var(--btn-line); background: var(--field); padding: 0; cursor: pointer; flex-shrink: 0; }
 .mode-toggle svg { position: absolute; top: 6px; width: 15px; height: 15px; stroke: var(--muted); stroke-width: 1.8; }

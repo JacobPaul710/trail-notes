@@ -355,6 +355,9 @@
         b.addEventListener("click", () => { try { localStorage.setItem("tn-hall-theme", k); } catch (e) { /* ignore */ } hall.themeOpen = false; applyHallTheme(); hallBoard(); });
         list.append(b);
       }
+      const custom = el("button", "", "Custom"); custom.type = "button"; custom.setAttribute("role", "radio"); custom.setAttribute("aria-checked", "false");
+      custom.addEventListener("click", () => notice("Custom theme", "Custom themes are under development."));
+      list.append(custom);
       wrap.append(list);
     }
     return wrap;

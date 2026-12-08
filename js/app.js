@@ -414,7 +414,7 @@
       } catch (e) { err.textContent = e.code === "AUTH" ? "Sign-in ran out. Go back and try again." : (e.message || "Try again."); go.disabled = false; }
     });
     const form = el("div", "hall-form"); form.append(input, err, go);
-    body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", "Pick the name that will show on the high scores. Everyone on the team will see it, along with your numbers. 3 to 16 letters, numbers or underscores. You can't change it later."), form);
+    body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", "Choose your username that will display on the high scores. Your username will be viewable by the team, along with your performance data. 3 to 16 letters, numbers or underscores. You can't change it later."), form);
   }
 
   function hallBoard() {

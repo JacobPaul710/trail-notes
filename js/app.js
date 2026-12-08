@@ -645,9 +645,9 @@
     return new Promise((resolve) => {
       const P = TN.poiPhotos;
       const done = (n) => { closeSheet(); resolve(n || 0); };
-      const input = el("input"); input.type = "file"; input.accept = "image/*"; input.multiple = true; input.hidden = true;
+      const input = el("input"); input.type = "file"; input.accept = "image/jpeg,image/heic,image/heif,image/png"; input.multiple = true; input.hidden = true;
       const ask = el("div");
-      ask.append(el("p", "confirm-text", "Pick the POI photos for the trails you're sending. They come from your camera roll."));
+      ask.append(el("p", "confirm-text balanced", "Pick the POI photos for the trails you're sending."), el("p", "confirm-text balanced", "They come from your camera roll."));
       const row = el("div", "confirm-row");
       const none = el("button", "btn-ghost slim", "No photos"); none.type = "button"; none.addEventListener("click", () => done(0));
       const pick = el("button", "btn-primary slim", "Choose photos"); pick.type = "button"; pick.addEventListener("click", () => input.click());

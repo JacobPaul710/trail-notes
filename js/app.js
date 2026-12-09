@@ -603,7 +603,7 @@
           if (!pos) { try { pos = await getPos(); } catch (e) { /* ignore */ } }
           await N.save({ name: nameIn.value.trim(), contact: contactIn.value.trim(), visibility: vis, pos });
           try { if (vis === "public") localStorage.setItem("tn-nearby-name", nameIn.value.trim()); } catch (e) { /* ignore */ }
-          notice("Saved", !pos ? "Saved. Turn on location for this app to show on the map." : vis === "public" ? "Your public profile is active on the map." : "Your profile is now private.", undefined, renderNearby);
+          notice("Saved", !pos ? "Saved. Turn on location for this app to show on the map." : vis === "public" ? `Your public profile is active on the map as ${nameIn.value.trim()}, ${contactIn.value.trim()}.` : "Your profile is now private.", undefined, renderNearby);
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }
         save.disabled = false;
       });

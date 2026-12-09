@@ -14,11 +14,11 @@
     { name: "Tillamook", color: "#2bb5a5", days: 5, poly: box(45.2, 45.8, -123.95, -123.4) },
     { name: "Gifford A", color: "#3fb950", days: 5, poly: box(46.25, 46.65, -122.2, -121.5) },
     { name: "Gifford B", color: "#8be08e", days: 5, poly: box(45.85, 46.25, -122.2, -121.5) },
-    { name: "Klamath", color: "#d29922", days: 5, poly: box(41.4, 42.2, -123.4, -122.6) },
+    { name: "Klamath", color: "#d29922", days: 5, poly: box(41.4, 41.95, -123.4, -122.6) },
     { name: "Trinity", color: "#a371f7", days: 5, poly: box(40.4, 41.2, -123.5, -122.7) },
     { name: "Mendocino", color: "#79c0ff", days: 5, poly: box(39.2, 40.0, -123.3, -122.5) },
     { name: "Gold Lake", color: "#f778ba", days: 5, poly: box(39.45, 39.95, -120.9, -120.3) },
-    { name: "Tahoe", color: "#58a6ff", days: 5, poly: box(38.85, 39.35, -120.4, -119.8) },
+    { name: "Tahoe", color: "#58a6ff", days: 5, poly: box(38.85, 39.35, -120.4, -120.03) },
     { name: "Yosemite", color: "#ffa657", days: 5, poly: box(37.45, 38.25, -119.95, -119.15) },
   ];
   // Five sides each, a different shape for each zone, always inside the zone's box (so they still never overlap).
@@ -39,7 +39,7 @@
   // MOCK scouts shown on the map in the beta (remove with the mock zones).
   const MOCK_SCOUTS = [
     { label: "Scout1", lat: 45.55, lon: -121.65 }, { label: "Scout2", lat: 45.05, lon: -121.65 }, { label: "Scout3", lat: 45.5, lon: -123.7 },
-    { label: "Scout4", lat: 40.8, lon: -123.1 }, { label: "Scout5", lat: 39.1, lon: -120.1 },
+    { label: "Scout4", lat: 40.8, lon: -123.1 }, { label: "Scout5", lat: 39.1, lon: -120.25 },
   ];
 
   const rad = (d) => (d * Math.PI) / 180;

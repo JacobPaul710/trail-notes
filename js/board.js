@@ -72,7 +72,8 @@
     return o;
   };
   const base = () => `https://firestore.googleapis.com/v1/projects/${cfg().projectId}/databases/(default)/documents`;
-  const authErr = (m) => Object.assign(new Error(m || "Sign in with Google again."), { code: "AUTH" });
+  const authErr = (m) => Object.assign(new Error(m || "Sign-in expired. Sign in again and retry."), { code: "AUTH" });
+  const net = async (url, opts) => { try { return await fetch(url, opts); } catch (e) { throw Object.assign(new Error("Device is offline. Try again when you have signal."), { code: "OFFLINE" }); } };
 
   const saved = () => { try { return JSON.parse(get(AUTH) || "null"); } catch (e) { return null; } };
   const signedIn = () => { const a = saved(); return !!(a && a.uid && a.refreshToken); };
@@ -83,7 +84,7 @@
   async function signIn(googleToken) {
     if (!ready()) throw new Error("The Hall of Scouts isn't set up yet.");
     if (!googleToken) throw authErr();
-    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${cfg().apiKey}`, {
+    const res = await net(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${cfg().apiKey}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ postBody: `access_token=${googleToken}&providerId=google.com`, requestUri: location.origin || "http://localhost", returnSecureToken: true, returnIdpCredential: true }),
     });
@@ -97,7 +98,7 @@
     const a = saved();
     if (!a) throw authErr();
     if (a.exp > Date.now() + 60000) return a.idToken;
-    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${cfg().apiKey}`, {
+    const res = await net(`https://securetoken.googleapis.com/v1/token?key=${cfg().apiKey}`, {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(a.refreshToken)}`,
     });
@@ -108,7 +109,7 @@
   }
 
   async function api(path, opts = {}) {
-    const res = await fetch(`${base()}/${path}`, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${await idToken()}`, "Content-Type": "application/json" } });
+    const res = await net(`${base()}/${path}`, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${await idToken()}`, "Content-Type": "application/json" } });
     if (res.status === 401) { del(AUTH); throw authErr(); }
     return res;
   }

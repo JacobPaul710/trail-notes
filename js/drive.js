@@ -72,17 +72,79 @@
   const account = () => get(EMAIL) || "";
   const folderUrl = () => (get(FOLDER_ID) ? `https://drive.google.com/drive/folders/${get(FOLDER_ID)}` : "");
 
+  const CALL_TIMEOUT = 60000;        // one small request to Google
+  const PHOTO_STALL = 210000;        // a photo upload that moves no data for this long
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const coded = (message, code) => Object.assign(new Error(message), { code });
+
+  /** Plain words for what went wrong. { title, text } */
+  function explain(e) {
+    const code = (e && e.code) || "";
+    if (code === "OFFLINE") return { title: "Device is offline", text: "Sync when you have signal." };
+    if (code === "TIMEOUT") return { title: "Sync timed out", text: "Check your signal and try again. Your trails are safe on your phone." };
+    if (code === "BUSY") return { title: "Sync unsuccessful", text: "Google Drive is busy. Try again in a few minutes." };
+    if (code === "DOWN") return { title: "Sync unsuccessful", text: "Google Drive is unresponsive. Try again in a few minutes." };
+    if (code === "DRIVE_FULL") return { title: "Sync unsuccessful", text: "Google Drive storage is full. Try again after storage is clear." };
+    if (code === "AUTH") return { title: "Sync unsuccessful", text: "Google sign-in expired. Sign in again and resume syncing." };
+    if (code === "PHOTO_STALL") return { title: "Photo upload timed out", text: "Check your signal and try again. Photos already uploaded are saved." };
+    return null;
+  }
+
   async function call(url, opts = {}) {
-    const t = stored();
-    if (!t || !tokenValid()) throw Object.assign(new Error("Sign in with Google again."), { code: "AUTH" });
-    const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${t.token}` } });
-    if (res.status === 401) { del(KEY); throw Object.assign(new Error("Sign in with Google again."), { code: "AUTH" }); }
-    if (!res.ok) {
-      let msg = "";
-      try { msg = (await res.json()).error.message; } catch (e) { /* ignore */ }
+    for (let attempt = 0; ; attempt++) {
+      const t = stored();
+      if (!t || !tokenValid()) throw coded("Sign in with Google again.", "AUTH");   // checked before every request, so a long sync stops cleanly
+      if (typeof navigator !== "undefined" && navigator.onLine === false) throw coded("Device is offline.", "OFFLINE");
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), CALL_TIMEOUT);
+      let res;
+      try {
+        res = await fetch(url, { ...opts, signal: ctl.signal, headers: { ...(opts.headers || {}), Authorization: `Bearer ${t.token}` } });
+      } catch (e) {
+        throw coded(e && e.name === "AbortError" ? "Sync timed out." : "Device is offline.", e && e.name === "AbortError" ? "TIMEOUT" : "OFFLINE");
+      } finally { clearTimeout(timer); }
+      if (res.status === 401) { del(KEY); throw coded("Sign in with Google again.", "AUTH"); }
+      if (res.ok) return res.json();
+      let msg = "", reason = "";
+      try { const j = (await res.json()).error; msg = j.message; reason = (j.errors && j.errors[0] && j.errors[0].reason) || ""; } catch (e) { /* ignore */ }
+      const full = res.status === 403 && /storageQuotaExceeded|quotaExceeded/i.test(reason + msg) && !/rate/i.test(reason);
+      if (full) throw coded("Google Drive storage is full.", "DRIVE_FULL");
+      const busy = res.status === 429 || (res.status === 403 && /rateLimit|userRateLimit|backendError/i.test(reason));
+      const down = res.status >= 500;
+      if ((busy || down) && attempt < 3) { await sleep(1000 * 2 ** attempt); continue; }   // a few quiet retries first
+      if (busy) throw coded("Google Drive is busy.", "BUSY");
+      if (down) throw coded("Google Drive is unresponsive.", "DOWN");
       throw new Error(`Google Drive said no (${res.status}${msg ? `: ${msg}` : ""})`);
     }
-    return res.json();
+  }
+
+  /** Upload with a stall timer instead of a total time limit: a big batch on slow signal is fine, a dead connection is not. */
+  function uploadStalling(url, method, headers, body) {
+    return new Promise((resolve, reject) => {
+      const t = stored();
+      if (!t || !tokenValid()) return reject(coded("Sign in with Google again.", "AUTH"));
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return reject(coded("Device is offline.", "OFFLINE"));
+      const x = new XMLHttpRequest();
+      let timer;
+      const arm = () => { clearTimeout(timer); timer = setTimeout(() => { x.abort(); reject(coded("Photo upload timed out.", "PHOTO_STALL")); }, PHOTO_STALL); };
+      x.open(method, url);
+      x.setRequestHeader("Authorization", `Bearer ${t.token}`);
+      for (const [k, v] of Object.entries(headers || {})) x.setRequestHeader(k, v);
+      x.upload.onprogress = arm;
+      x.onload = () => {
+        clearTimeout(timer);
+        if (x.status >= 200 && x.status < 300) return resolve();
+        if (x.status === 401) { del(KEY); return reject(coded("Sign in with Google again.", "AUTH")); }
+        let m = ""; try { m = JSON.parse(x.responseText).error.message; } catch (e) { /* ignore */ }
+        if (x.status === 403 && /storageQuota/i.test(x.responseText)) return reject(coded("Google Drive storage is full.", "DRIVE_FULL"));
+        if (x.status === 429) return reject(coded("Google Drive is busy.", "BUSY"));
+        if (x.status >= 500) return reject(coded("Google Drive is unresponsive.", "DOWN"));
+        reject(new Error(`Google Drive said no (${x.status}${m ? `: ${m}` : ""})`));
+      };
+      x.onerror = () => { clearTimeout(timer); reject(coded("Device is offline.", "OFFLINE")); };
+      arm();
+      x.send(body);
+    });
   }
 
   const esc = (s) => String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
@@ -132,29 +194,35 @@
     });
     return made.id;
   }
-  async function putPhoto(folder, name, blob) {
+  async function putPhoto(folder, name, blob, onConflict) {
     const q = `name='${esc(name)}' and '${folder}' in parents and trashed=false`;
     const found = await call(`${API}?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`);
     const existing = found.files && found.files[0] && found.files[0].id;
+    if (existing && onConflict && (await onConflict(name)) === "keep") return "kept";
     const boundary = "tn" + Math.random().toString(36).slice(2);
     const meta = existing ? { name } : { name, parents: [folder] };
     const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${blob.type || "image/jpeg"}\r\n\r\n`, blob, `\r\n--${boundary}--`]);
-    await call(`${UP}${existing ? `/${existing}` : ""}?uploadType=multipart&fields=id`, {
-      method: existing ? "PATCH" : "POST",
-      headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-      body,
-    });
+    await uploadStalling(`${UP}${existing ? `/${existing}` : ""}?uploadType=multipart&fields=id`, existing ? "PATCH" : "POST", { "Content-Type": `multipart/related; boundary=${boundary}` }, body);
   }
   /** POI photos wait in "Trail Notes / POI photos / <day>" until the Trail Engine files them with their day. items = [{ day: "2026-06-21", name, blob }]. */
-  async function uploadPhotos(items, onEach) {
-    const top = await subfolder(await folderId(), "POI photos");
-    const days = new Map();
+  async function uploadPhotos(items, onEach, onConflict) {
+    const STOPS = ["AUTH", "OFFLINE", "PHOTO_STALL", "DRIVE_FULL", "BUSY", "DOWN", "TIMEOUT"];
+    const out = { sent: 0, failed: [], stopped: null };
+    let days = null, top = null;
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
-      if (!days.has(it.day)) days.set(it.day, await subfolder(top, it.day));
-      await putPhoto(days.get(it.day), it.name, it.blob);
-      onEach && onEach(i);
+      try {
+        if (!top) { top = await subfolder(await folderId(), "POI photos"); days = new Map(); }
+        if (!days.has(it.day)) days.set(it.day, await subfolder(top, it.day));
+        await putPhoto(days.get(it.day), it.name, it.blob, onConflict);
+        out.sent++;
+        onEach && onEach(i);
+      } catch (e) {
+        if (STOPS.includes(e.code)) { out.stopped = e; out.failed.push(...items.slice(i)); break; }   // the connection or sign-in is gone: stop here, keep what was sent
+        out.failed.push(it);
+      }
     }
+    return out;
   }
 
   /** Signed in with permission to edit sheets? (Older sign-ins only had Drive.) */
@@ -212,16 +280,25 @@
     let page = "";
     do {
       const q = `'${f}' in parents and trashed=false`;
-      const r = await call(`${API}?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id,name)&pageSize=200&spaces=drive${page ? `&pageToken=${page}` : ""}`);
+      const r = await call(`${API}?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id,name,modifiedTime)&pageSize=200&spaces=drive${page ? `&pageToken=${page}` : ""}`);
       out.push(...(r.files || [])); page = r.nextPageToken || "";
     } while (page);
     return out;
   }
   async function readDevice(id) {
     const t = stored();
-    const res = await fetch(`${API}/${id}?alt=media`, { headers: { Authorization: `Bearer ${t.token}` } });
+    if (!t || !tokenValid()) throw coded("Sign in with Google again.", "AUTH");
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), CALL_TIMEOUT);
+    let res;
+    try { res = await fetch(`${API}/${id}?alt=media`, { signal: ctl.signal, headers: { Authorization: `Bearer ${t.token}` } }); }
+    catch (e) { throw coded(e && e.name === "AbortError" ? "Sync timed out." : "Device is offline.", e && e.name === "AbortError" ? "TIMEOUT" : "OFFLINE"); }
+    finally { clearTimeout(timer); }
+    if (res.status === 401) { del(KEY); throw coded("Sign in with Google again.", "AUTH"); }
+    if (res.status === 429) throw coded("Google Drive is busy.", "BUSY");
+    if (res.status >= 500) throw coded("Google Drive is unresponsive.", "DOWN");
     if (!res.ok) throw new Error("Couldn't read the other device's copy.");
-    return res.json();
+    return res.json();   // a damaged file throws a plain error here, and the caller skips just that file
   }
   async function writeDevice(name, json) { await putFile(await devicesFolder(), name, json); }
 
@@ -234,5 +311,5 @@
     }
   }
 
-  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, listDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
+  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, explain, listDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
 })(self);

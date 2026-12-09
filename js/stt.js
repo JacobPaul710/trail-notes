@@ -107,9 +107,23 @@
   const real = {
     isReady,
     checkBundled,
-    download(onProgress) {
-      if (!navigator.onLine) return Promise.reject(Object.assign(new Error("Downloading the speech model needs signal."), { code: "NEEDS_MODEL" }));
-      return start({ type: "load" }, onProgress);
+    /** Files that finished stay saved, so trying again carries on instead of starting over. */
+    async download(onProgress) {
+      if (!navigator.onLine) throw Object.assign(new Error("Device is offline. Try again when you have signal."), { code: "NEEDS_MODEL" });
+      const full = () => Object.assign(new Error("Download failed. Device storage is full."), { code: "FULL" });
+      try {
+        const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+        if (est && est.quota && est.quota - (est.usage || 0) < 300e6) throw full();   // the model needs about 300 MB free
+      } catch (e) { if (e.code === "FULL") throw e; }
+      return new Promise((resolve, reject) => {
+        let timer;
+        const arm = () => { clearTimeout(timer); timer = setTimeout(() => { real.cancel(); reject(Object.assign(new Error("Speech model download timed out. Check your signal and try again."), { code: "TIMEOUT" })); }, 60000); };
+        arm();
+        start({ type: "load" }, (p) => { arm(); onProgress && onProgress(p); }).then(
+          (v) => { clearTimeout(timer); resolve(v); },
+          (e) => { clearTimeout(timer); reject(e && (e.name === "QuotaExceededError" || /quota|no space|storage/i.test(e.message || "")) ? full() : e); }
+        );
+      });
     },
     async transcribe(buffer, mime, onProgress) {
       if (!isReady() && !navigator.onLine) {

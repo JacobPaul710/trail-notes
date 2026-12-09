@@ -315,6 +315,7 @@
    * Finished trails that just synced go Planned -> Tracked on their area's Trail List tab.
    * Trails saved for later don't touch the sheet. Never blocks the sync.
    */
+  let sheetProblem = "";
   async function markTrackedOnSheets(cards) {
     const groups = new Map();
     for (const c of cards) {
@@ -330,11 +331,20 @@
     if (!groups.size) return "";
     if (!drive.canEditSheets()) { toast("Sign in with Google once more so Trail Notes can update trail statuses on your sheet."); return ""; }
     let tracked = 0;
+    sheetProblem = "";
     for (const g of groups.values()) {
       try {
         const n = await drive.markStatus(g.id, g.tab, g.nums, g.status);
         tracked += n;
-      } catch (e) { toast(`Couldn't update the sheet status (${e.message})`); }
+      } catch (e) {
+        const code = Number((/\((\d{3})/.exec(e.message || "") || [])[1]);
+        const bad = /unable to parse range|range/i.test(e.message || "");
+        TN.errlog && TN.errlog.add("sheet-status", e);
+        sheetProblem = code === 404 ? "The Trail List sheet could not be found. Link the sheet again."
+          : code === 403 ? "You don't have permission to edit the Trail List sheet. Ask the sheet owner for edit access."
+          : code === 400 && bad ? "The trail's location tab was not found in the Trail List sheet."
+          : "Please submit a bug report.";
+      }
     }
     return tracked ? ` ${plural(tracked, "trail", "trails")} marked Tracked on your sheet.` : "";
   }
@@ -520,7 +530,11 @@
     l.append(i); return [l, i];
   };
 
-  const getPos = () => new Promise((res, rej) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => res(p.coords), rej, { timeout: 10000, maximumAge: 60000 }) : rej(new Error("No location on this device.")));
+  const NO_LOCATION = "Location unavailable. Allow location access in your phone's settings, then try again.";
+  const getPos = () => new Promise((res, rej) => {
+    const fail = (e) => { TN.errlog.add("location", e); rej(new Error(NO_LOCATION)); };
+    navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => res(p.coords), fail, { timeout: 10000, maximumAge: 60000 }) : fail(new Error("No location on this device."));
+  });
   /** If this scout turned on "share my last-seen location", store where they are now. Quiet if anything isn't ready. */
   async function shareLocationNow() {
     try {
@@ -723,8 +737,12 @@
         const wait = el("div"); wait.append(el("p", "confirm-text", "Getting your photos ready…"));
         openSheet("POI photos", wait, { noClose: true, center: true });
         try {
-          const items = [];
-          for (const f of files) items.push({ day: await P.takenDay(f), name: f.name || `photo-${items.length + 1}.jpg`, blob: await P.shrink(f), on: true });
+          const items = []; let unreadable = 0;
+          for (const f of files) {
+            try { items.push({ day: await P.takenDay(f), name: f.name || `photo-${items.length + 1}.jpg`, blob: await P.shrink(f), on: true }); }
+            catch (e) { unreadable++; TN.errlog && TN.errlog.add("photo-prep", e); }   // too big for this phone's memory, or not a picture
+          }
+          if (!items.length) { closeSheet(); notice("POI photos", `${plural(unreadable, "photo", "photos")} could not be processed.`, undefined, () => resolve(0)); return; }
           items.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
           const review = el("div"); const urls = [];
           const send = el("button", "btn-primary slim"); send.type = "button";
@@ -745,17 +763,41 @@
           }
           const r2 = el("div", "confirm-row");
           const skip = el("button", "btn-ghost slim", "Skip"); skip.type = "button"; skip.addEventListener("click", () => { urls.forEach(URL.revokeObjectURL); done(0); });
+          const askKeep = (name) => new Promise((res) => {
+            const q = el("div"); q.append(el("p", "confirm-text balanced", "A file with this name was already found. Keep or replace it?"));
+            const r = el("div", "confirm-row");
+            const keep = el("button", "btn-ghost slim", "Keep"); keep.type = "button";
+            const rep = el("button", "btn-primary slim", "Replace"); rep.type = "button";
+            keep.addEventListener("click", () => res("keep")); rep.addEventListener("click", () => res("replace"));
+            r.append(keep, rep); q.append(r);
+            openSheet(name, q, { noClose: true, center: true });
+          });
+          let sentTotal = 0;
+          const upload = async (chosen) => {
+            const w = el("div"); const line = el("p", "confirm-text", `Sending 0 of ${chosen.length}…`); w.append(line);
+            openSheet("POI photos", w, { noClose: true, center: true });
+            const res = await drive.uploadPhotos(chosen, (i) => { line.textContent = `Sending ${i + 1} of ${chosen.length}…`; }, async (name) => { const a = await askKeep(name); openSheet("POI photos", w, { noClose: true, center: true }); return a; });
+            sentTotal += res.sent;
+            closeSheet();
+            if (!res.failed.length && !unreadable) { urls.forEach(URL.revokeObjectURL); resolve(sentTotal); return; }
+            const why = res.stopped ? (drive.explain(res.stopped) || { text: "" }).text : "";
+            const total = sentTotal + res.failed.length + unreadable;
+            const extra = el("div", "confirm-row");
+            const fin = el("button", "btn-ghost slim", "Done"); fin.type = "button";
+            fin.addEventListener("click", () => { urls.forEach(URL.revokeObjectURL); closeSheet(); resolve(sentTotal); });
+            extra.append(fin);
+            if (res.failed.length) {
+              const retry = el("button", "btn-primary slim", "Retry"); retry.type = "button";
+              retry.addEventListener("click", async () => { closeSheet(); await upload(res.failed); });
+              extra.append(retry);
+            }
+            const body = el("div");
+            body.append(el("p", "confirm-text", `${sentTotal} of ${total} photos uploaded. ${total - sentTotal} failed.${why ? ` ${why}` : ""}`), extra);
+            openSheet("POI photos", body, { noClose: true, center: true });
+          };
           send.addEventListener("click", async () => {
             const chosen = items.filter((x) => x.on);
-            send.disabled = skip.disabled = true; send.textContent = "Sending…";
-            try {
-              let n = 0;
-              await drive.uploadPhotos(chosen, () => { n++; send.textContent = `Sending ${n} of ${chosen.length}…`; });
-              urls.forEach(URL.revokeObjectURL); done(chosen.length);
-            } catch (e) {
-              urls.forEach(URL.revokeObjectURL); closeSheet();
-              notice("POI photos", e.code === "AUTH" ? "Google sign-in ran out. Your trails will still send; add the photos again after signing in." : `The photos didn't send. ${e.message}`, undefined, () => resolve(0));
-            }
+            await upload(chosen);
           });
           r2.append(skip, send); review.append(r2); count();
           openSheet("Confirm POI photos to upload", review, { noClose: true });
@@ -771,31 +813,68 @@
       if (navigator.onLine) { const got = await TN.roads.refresh(pos.latitude, pos.longitude, db); if (got) console.info("Saved roads for", got, "squares"); }
       const list = await TN.roads.near(pos.latitude, pos.longitude, db, 600);
       $("road-list").replaceChildren(...list.map((l) => Object.assign(document.createElement("option"), { value: l })));
-    } catch (e) { /* no location or no signal: the boxes just take typed names */ }
+      state.roadsNone = !list.length;
+    } catch (e) { state.roadsNone = true; /* no location or no signal: the boxes just take typed names */ }
+    showRoadsNone();
+  }
+  /** Under each road box: say so when no Forest Service roads are saved for here. */
+  function showRoadsNone() {
+    document.querySelectorAll(".road-none").forEach((n) => { n.hidden = !state.roadsNone; });
+  }
+  /** Quiet, on app open with signal: save roads for the zone this scout is assigned to, and clear old squares. */
+  async function roadsBackground() {
+    try {
+      await TN.roads.prune(db);
+      if (!navigator.onLine || !TN.board.signedIn()) return;
+      const plan = await TN.zones.getMyPlan();
+      const z = plan && plan.assignedZone && TN.zones.ZONES.find((x) => x.name === plan.assignedZone);
+      if (z) await TN.roads.refreshZone(z.poly, db);
+    } catch (e) { TN.errlog.add("roads", e); }
   }
 
-  /** More than one device: combine this device's trails with the copies in Drive, then put the combined copy back. */
+  /**
+   * More than one device: combine this device's trails with the copies in Drive, then put the combined copy back.
+   * Returns { changed, notes } (notes = things to tell the scout), or { failed: { title, text } } when it couldn't be done.
+   */
   async function deviceSync() {
-    if (!navigator.onLine || !drive.tokenValid()) return 0;
+    const out = { changed: 0, notes: [] };
+    if (!navigator.onLine || !drive.tokenValid()) return out;
     const D = TN.devsync;
-    let changed = 0;
     try {
       const files = await drive.listDevices();
-      const byName = new Map(files.map((f) => [f.name, f.id]));
+      const byName = new Map(files.map((f) => [f.name, f]));
+      let skewed = false;
+      const read = async (f) => {
+        const j = await drive.readDevice(f.id);
+        if (j && j._wroteAt && f.modifiedTime && Math.abs(j._wroteAt - Date.parse(f.modifiedTime)) > 60000) skewed = true;
+        if (j && typeof j === "object") delete j._wroteAt;
+        return j;
+      };
+      const stamp = (j) => JSON.stringify(Array.isArray(j) ? { _list: j, _wroteAt: Date.now() } : { ...j, _wroteAt: Date.now() });
       // Locations
       const areasFile = byName.get("areas.json");
-      const remoteAreas = areasFile ? await drive.readDevice(areasFile) : [];
+      let remoteAreas = [];
+      if (areasFile) { try { const j = await read(areasFile); remoteAreas = Array.isArray(j) ? j : (j && j._list) || []; } catch (e) { if (e.code) throw e; out.notes.push("Sync completed. The locations file was damaged and skipped."); } }
       const mergedAreas = D.mergeAreas(state.areas, remoteAreas);
-      if (!D.same(mergedAreas, state.areas)) { const cur = state.area && state.area.id; state.areas = mergedAreas; if (cur) state.area = mergedAreas.find((a) => a.id === cur) || state.area; await saveAreas(); changed++; }
-      if (!D.same(mergedAreas, remoteAreas)) await drive.writeDevice("areas.json", JSON.stringify(mergedAreas));
+      if (!D.same(mergedAreas, state.areas)) { const cur = state.area && state.area.id; state.areas = mergedAreas; if (cur) state.area = mergedAreas.find((a) => a.id === cur) || state.area; await saveAreas(); out.changed++; }
+      if (!D.same(mergedAreas, remoteAreas)) await drive.writeDevice("areas.json", stamp(mergedAreas));
       // Trails: everything on Drive and everything here
       const local = new Map((await db.all("areacards")).map((c) => [c.key, c]));
+      const nameOf = (c) => `card_${c.key.replace(/[^A-Za-z0-9_-]/g, "_")}.json`;
       const names = new Map();
-      for (const f of files) if (/^card_.+\.json$/.test(f.name)) names.set(f.name, f.id);
-      for (const c of local.values()) names.set(`card_${c.key.replace(/[^A-Za-z0-9_-]/g, "_")}.json`, names.get(`card_${c.key.replace(/[^A-Za-z0-9_-]/g, "_")}.json`) || null);
-      for (const [name, id] of names) {
-        const remote = id ? await drive.readDevice(id) : null;
-        const mine = remote ? local.get(remote.key) : [...local.values()].find((c) => `card_${c.key.replace(/[^A-Za-z0-9_-]/g, "_")}.json` === name);
+      for (const f of files) if (/^card_.+\.json$/.test(f.name)) names.set(f.name, f);
+      for (const c of local.values()) if (!names.has(nameOf(c))) names.set(nameOf(c), null);
+      for (const [name, f] of names) {
+        let remote = null;
+        if (f) {
+          try { remote = await read(f); } catch (e) {
+            if (e.code) throw e;
+            const mineC = [...local.values()].find((c) => nameOf(c) === name);
+            out.notes.push(`Sync completed. The file for ${mineC ? `${mineC.name || "trail " + mineC.number}` : name} was damaged and skipped.`);
+            continue;
+          }
+        }
+        const mine = remote ? local.get(remote.key) : [...local.values()].find((c) => nameOf(c) === name);
         if (!mine && !remote) continue;
         if (remote && !state.areas.some((a) => a.id === remote.area)) continue;
         const merged = D.mergeCard(mine, remote);
@@ -805,23 +884,30 @@
           await db.put("areacards", toSave); local.set(toSave.key, toSave);
           if (state.current && state.current.key === toSave.key) state.current = toSave;
           state.cards.set(toSave.number, toSave);
-          changed++;
+          out.changed++;
         }
-        if (!remote || !D.same(D.content(merged), D.content(remote))) await drive.writeDevice(name, JSON.stringify(D.forDrive(merged)));
+        if (!remote || !D.same(D.content(merged), D.content(remote))) await drive.writeDevice(name, stamp(D.forDrive(merged)));
       }
-    } catch (e) { /* offline or signed out: try again next time */ }
-    return changed;
+      if (skewed) out.notes.push("Two devices detected during sync. Their clocks are not aligned. Align the clocks and sync again.");
+    } catch (e) {
+      TN.errlog && TN.errlog.add("device-sync", e);
+      out.failed = drive.explain(e) || { title: "Device sync unsuccessful", text: "Your trails on this device are safe. Please submit a bug report." };
+    }
+    return out;
   }
 
   async function runSync(quiet, tapped) {
     if (state.syncing) return;
-    if (!navigator.onLine) { if (!quiet) notice("No signal", "Sync needs signal. Your trails are safe on this phone and will send when you're back online."); return; }
+    if (!navigator.onLine) { if (!quiet) notice("Device is offline", "Sync when you have signal."); return; }
     if (!drive.tokenValid()) {
       if (quiet) return;               // never yank you out of the app on its own
       drive.signIn(true);              // Google asks once, then sends you straight back and it syncs
       return;
     }
-    if (await deviceSync()) { await renderAreas(); if (state.view === "area") renderArea(); }
+    const ds = await deviceSync();
+    if (ds.changed) { await renderAreas(); if (state.view === "area") renderArea(); }
+    if (ds.failed) { if (!quiet) notice(ds.failed.title, ds.failed.text); if (ds.failed.title !== "Device sync unsuccessful") return; }
+    if (ds.notes.length && !quiet) notice("Device sync", ds.notes.join("\n\n"));
     const all = await db.all("areacards");
     const todo = all.filter(isWaiting);
     if (!todo.length) {
@@ -847,14 +933,19 @@
       });
       await db.put("kv", Date.now(), "lastSync");
       let sheetNote = "";
-      try { sheetNote = await markTrackedOnSheets(files.map((f) => f.card)); } catch (e) { sheetNote = ""; }
+      sheetProblem = "";
+      try { sheetNote = await markTrackedOnSheets(files.map((f) => f.card)); } catch (e) { sheetNote = ""; sheetProblem = "Please submit a bug report."; }
       const who = drive.account();
       const msg = `Sent ${plural(todo.length, "trail", "trails")} to the Trail Notes folder in your Google Drive${who ? ` (${who})` : ""}. To check, open Drive and look for that folder.${sheetNote}${photosSent ? ` Also sent ${plural(photosSent, "POI photo", "POI photos")}.` : ""}`;
-      if (quiet) toast(`Synced ${plural(todo.length, "trail", "trails")} to Drive`);
+      TN.errlog.send(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0]);   // quiet: the support team gets the log, the scout never sees it
+      if (sheetProblem) notice("Synced", `Trails synced to Google Drive. Trail List status was not updated. ${sheetProblem}`, driveLink("Open in Drive"));
+      else if (quiet) toast(`Synced ${plural(todo.length, "trail", "trails")} to Drive`);
       else notice("Synced", msg, driveLink("Open in Drive"));
     } catch (e) {
-      state.syncError = e.code === "AUTH" ? "Google sign-in ran out. Tap Try again to sign in." : e.message;
-      if (quiet) toast(state.syncError); else notice("Sync problem", state.syncError);
+      const x = drive.explain(e);
+      TN.errlog && TN.errlog.add("sync", e);
+      state.syncError = x ? `${x.title}. ${x.text}` : e.message;
+      if (quiet) toast(state.syncError); else notice(x ? x.title : "Sync problem", x ? x.text : e.message);
     } finally {
       state.syncing = false;
       boardPush().catch(() => {});
@@ -1513,16 +1604,17 @@
   async function fetchRows(link, tab) {
     const sheet = parse.sheetFromLink(link);
     if (!sheet) throw new Error("Paste the sheet's full link (it has /spreadsheets/d/ in it).");
-    if (!navigator.onLine) throw new Error("Reading the sheet needs signal. Pasting works offline.");
+    if (!navigator.onLine) throw new Error("Device is offline. Try again when you have signal.");
     let res;
     try {
       res = await fetch(parse.csvUrl(sheet, tab), { credentials: "omit" });
     } catch (e) {
-      throw new Error('Couldn\'t reach that sheet. Check your signal, and that it\'s shared: Share, then General access: "Anyone with the link", Viewer.');
+      throw new Error("Device is offline. Try again when you have signal.");
     }
     const type = res.headers.get("content-type") || "";
+    if (tab && (res.status === 400 || res.status === 404)) throw new Error("Tab not found in the Trail List sheet.");
     if (!res.ok || /html/i.test(type)) {
-      throw new Error('That sheet isn\'t shared. In Google Sheets: Share, then General access: "Anyone with the link", Viewer.');
+      throw new Error("Trail List sheet is private. Ask the owner for access.");
     }
     return parse.parseCSV(await res.text());
   }
@@ -1697,10 +1789,8 @@
     } catch (e) {
       if (Date.now() - lastSaveWarn > 8000) {
         lastSaveWarn = Date.now();
-        const full = e && (e.name === "QuotaExceededError" || /quota|full/i.test(e.message || ""));
-        notice("Save failed", full
-          ? "Device storage is full. Remove unused apps, photos or files to create space, then try again."
-          : "Device storage may be full. Remove unused apps, photos or files to create space, then try again.");
+        TN.errlog && TN.errlog.add("save", e);
+        notice("Save failed", "Device storage is full.");
       }
       return false;
     }
@@ -1818,6 +1908,80 @@
   async function everyCard() {
     const all = await db.all("areacards");
     return all.map((c) => (state.current && c.key === state.current.key ? state.current : c));
+  }
+
+  // Timer safety: the app notes it is alive every 5 seconds. If it opens again with a trail still "running",
+  // it was closed or crashed, so the clock stops where it last was and you choose Resume or Stop.
+  let lastBeat = { wall: Date.now(), mono: performance.now() };
+  async function heartbeat() {
+    const now = Date.now(), mono = performance.now();
+    const wallStep = now - lastBeat.wall, monoStep = mono - lastBeat.mono;
+    lastBeat = { wall: now, mono };
+    try {
+      await db.put("kv", now, "alive");
+      // a normal tick is ~5 s on both clocks; if the wall clock jumped while the app was awake, the phone's time was changed
+      if (monoStep < 15000 && Math.abs(wallStep - monoStep) > 5 * 60000 && !state.clockAsking) {
+        const run = TN.timing.running(await everyCard());
+        if (run) { state.clockAsking = true; await askClockChange(run, wallStep - monoStep); state.clockAsking = false; }
+      }
+    } catch (e) { /* quiet */ }
+  }
+  function askClockChange(card, jump) {
+    const mins = Math.round(Math.abs(jump) / 60000);
+    const h = Math.round(mins / 60);
+    const amount = mins >= 60 && Math.abs(mins - h * 60) <= 2 ? plural(h, "hour", "hours") : plural(mins, "minute", "minutes");
+    return new Promise((resolve) => {
+      const q = el("div");
+      q.append(el("p", "confirm-text balanced", `Your phone's time changed by ${amount}. Sync the timer to the current time?`));
+      const r = el("div", "confirm-row");
+      const no = el("button", "btn-ghost slim", "No"); no.type = "button";
+      const yes = el("button", "btn-primary slim", "Yes"); yes.type = "button";
+      no.addEventListener("click", () => { closeSheet(); resolve(); });
+      yes.addEventListener("click", async () => {
+        const seg = card.segments.find((x) => x.end == null);
+        if (seg) { seg.start += jump; if (seg.start > Date.now()) seg.start = Date.now(); await putTimed(card); }
+        closeSheet(); toast("Timer synced."); if (state.current) { try { renderTiming(); } catch (e) { /* ignore */ } } resolve();
+      });
+      r.append(no, yes); q.append(r);
+      openSheet("Time change detected", q, { noClose: true, center: true });
+    });
+  }
+  async function recoverTimer() {
+    try {
+      const alive = await db.get("kv", "alive");
+      const run = TN.timing.running(await everyCard());
+      if (!run || !alive) return;
+      const at = Math.max(alive, run.segments.find((x) => x.end == null).start);
+      TN.timing.pause(run, at);
+      await putTimed(run);
+      await new Promise((resolve) => {
+        const q = el("div");
+        q.append(el("p", "confirm-text balanced", `Timer running for ${run.name || `trail ${run.number}`}. Resume timer?`));
+        const r = el("div", "confirm-row");
+        const stop = el("button", "btn-ghost slim", "Stop"); stop.type = "button";
+        const go = el("button", "btn-primary slim", "Resume"); go.type = "button";
+        stop.addEventListener("click", async () => { TN.timing.stop(run, at); await putTimed(run); closeSheet(); resolve(); });
+        go.addEventListener("click", async () => { TN.timing.start(run, Date.now(), Number.isFinite(state.clockOffsetMs) ? state.clockOffsetMs : undefined); await putTimed(run); closeSheet(); resolve(); });
+        r.append(stop, go); q.append(r);
+        openSheet("Timer", q, { noClose: true, center: true });
+      });
+    } catch (e) { TN.errlog.add("timer-recover", e); }
+  }
+
+  /** A week without a sync while trails wait: say so once a day. */
+  async function syncReminder() {
+    try {
+      const last = (await db.get("kv", "lastSync")) || 0;
+      const first = (await db.get("kv", "firstUse")) || (await db.put("kv", Date.now(), "firstUse"), Date.now());
+      const since = last || first;
+      if (Date.now() - since < 7 * 86400000) return;
+      const asked = (await db.get("kv", "syncRemindedAt")) || 0;
+      if (Date.now() - asked < 86400000) return;
+      const waiting = (await db.all("areacards")).filter((c) => isWaiting ? isWaiting(c) : false).length;
+      if (!waiting) return;
+      await db.put("kv", Date.now(), "syncRemindedAt");
+      notice("Sync reminder", `You have ${plural(waiting, "unsynced trail", "unsynced trails")}. It's been 7 days since your last sync. Sync now to save them.`);
+    } catch (e) { /* quiet */ }
   }
 
   async function putTimed(card) {
@@ -2079,7 +2243,8 @@
       input.value = card[c.field.key] || "";
       input.id = "crit-field";
       lab.htmlFor = "crit-field";
-      fieldBox.append(lab, input);
+      const none = el("p", "small-label road-none", "Forest Service roads not found."); none.hidden = !state.roadsNone;
+      fieldBox.append(lab, input, none);
       body.append(fieldBox);
       syncField();
     }
@@ -2289,6 +2454,7 @@
     recorder.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
     rec = { recorder, chunks, stream, started: Date.now(), mime: recorder.mimeType || mime || "audio/webm" };
     recorder.start(1000);
+    rec.draft = setInterval(saveDraft, 5000);   // a little at a time, so a crash keeps what was said
     const btn = $("mic-btn");
     btn.classList.add("recording");
     btn.setAttribute("aria-label", "Tap to stop");
@@ -2296,10 +2462,32 @@
     rec.timer = setInterval(() => ($("mic-label").textContent = `Tap to stop · ${fmtTime((Date.now() - rec.started) / 1000)}`), 500);
   }
 
+  let draftBusy = false;
+  async function saveDraft() {
+    const r = rec;
+    if (!r || draftBusy || !r.chunks.length || !state.current) return;
+    draftBusy = true;
+    try {
+      const buffer = await new Blob(r.chunks, { type: r.mime }).arrayBuffer();
+      await db.put("kv", { area: state.current.area, card: state.current.number, buffer, mime: r.mime, seconds: (Date.now() - r.started) / 1000, at: r.started }, "recdraft");
+    } catch (e) { TN.errlog.add("rec-draft", e); }
+    draftBusy = false;
+  }
+  /** After a crash or full close: a recording that was in progress becomes a normal waiting recording. */
+  async function recoverRecording() {
+    try {
+      const d = await db.get("kv", "recdraft");
+      if (!d) return;
+      await db.put("recordings", { ...d, status: "waiting" });
+      await db.del("kv", "recdraft");
+      toast("A recording from before the app closed was saved.");
+    } catch (e) { TN.errlog.add("rec-recover", e); }
+  }
+
   function stopMic() {
     const r = rec;
     rec = null;
-    clearInterval(r.timer);
+    clearInterval(r.timer); clearInterval(r.draft);
     const btn = $("mic-btn");
     btn.classList.remove("recording");
     btn.setAttribute("aria-label", "Tap to talk");
@@ -2313,8 +2501,15 @@
           toast("Nothing was recorded. Try again.");
           return resolve();
         }
-        const buffer = await blob.arrayBuffer();
-        await db.put("recordings", { area: state.current.area, card: state.current.number, buffer, mime: r.mime, seconds, at: Date.now(), status: "waiting" });
+        try {
+          const buffer = await blob.arrayBuffer();
+          await db.put("recordings", { area: state.current.area, card: state.current.number, buffer, mime: r.mime, seconds, at: Date.now(), status: "waiting" });
+          await db.del("kv", "recdraft").catch(() => {});
+        } catch (e) {
+          TN.errlog.add("rec-save", e);
+          notice("Save failed", "Device storage is full.");   // the last draft stays, so nothing is lost if space is cleared
+          return resolve();
+        }
         await renderRecordings();   // saved; record more, then tap "Translate to text"
         resolve();
       };
@@ -2969,7 +3164,8 @@
     });
     $("report-btn").addEventListener("click", () => {
       const v = $("app-version").textContent;
-      const body = ["What went wrong?", "", "", "", "---", `${v} · ${navigator.userAgent}`, "(Nothing else is sent: no answers, recordings or sign-in details.)"].join("\n");
+      const log = TN.errlog.text();
+      const body = ["What went wrong?", "", "", "", "---", `${v} · ${navigator.userAgent}`, ...(log ? ["", "Error log:", log.split("\n").slice(-30).join("\n")] : []), "(Nothing else is sent: no answers, recordings or sign-in details.)"].join("\n");
       setDrawer(false);
       location.href = `mailto:${TN.config.REPORT_TO || ""}?subject=${encodeURIComponent("Trail Notes problem")}&body=${encodeURIComponent(body)}`;
     });
@@ -3095,6 +3291,14 @@
     await restoreCompleted();
     await renderAreas();
     show("areas");
+    await recoverRecording();
+    await recoverTimer();
+    const beat = () => { lastBeat = { wall: Date.now(), mono: performance.now() }; };
+    document.addEventListener("visibilitychange", beat);   // coming back from the background is not a clock change
+    window.addEventListener("pageshow", beat);
+    setInterval(heartbeat, 5000); heartbeat();
+    syncReminder();
+    roadsBackground();
     refreshSheetAreas();   // check the sheet for areas each time the app opens
     // After you tapped the version to update: say whether it worked.
     let wanted = ""; try { wanted = localStorage.getItem("tn-updating") || ""; localStorage.removeItem("tn-updating"); } catch (e) { /* ignore */ }
@@ -3127,7 +3331,46 @@
     }
   }
 
-  start().catch((e) => {
-    document.body.textContent = `Trail Notes couldn't start: ${e.message}`;
-  });
+  // ---------- launch failure ----------
+  const FAILS = "tn-launch-fails";
+  const fails = () => Number(localStorage.getItem(FAILS) || 0);
+  async function previousVersion() {
+    try {
+      const num = (k) => (k.match(/v(\d+)\.(\d+)\.(\d+)$/) || []).slice(1).map(Number);
+      const cur = num(`v${(String(document.getElementById("app-version") && document.getElementById("app-version").textContent).match(/\d+\.\d+\.\d+/) || ["0.0.0"])[0]}`);
+      const older = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+      const keys = (await caches.keys()).filter((k) => /^trail-notes-v\d+\.\d+\.\d+$/.test(k) && older(num(k), cur));
+      keys.sort((a, b) => (older(num(a), num(b)) ? -1 : 1));
+      return keys.pop() || "";
+    } catch (e) { return ""; }
+  }
+  async function launchFailed(e) {
+    try { TN.errlog.add("launch", e); localStorage.setItem(FAILS, String(fails() + 1)); } catch (x) { /* ignore */ }
+    const four = fails() >= 4, prev = four ? await previousVersion() : "";
+    const box = document.createElement("div");
+    box.style.cssText = "padding:32px 24px;text-align:center;font:17px/1.4 -apple-system,system-ui,sans-serif;max-width:420px;margin:12vh auto 0";
+    const msg = document.createElement("p");
+    msg.textContent = four && prev ? "Trail Notes failed to launch four times. Revert to the previous version?" : "Trail Notes failed to launch";
+    const btn = document.createElement("button");
+    btn.style.cssText = "font:inherit;padding:12px 22px;border-radius:12px;border:0;background:#2f6b3a;color:#fff";
+    if (four && prev) {
+      btn.textContent = `Revert to version ${prev.replace("trail-notes-v", "")}`;
+      btn.addEventListener("click", async () => {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sw = reg && (reg.active || reg.waiting);
+          if (sw) sw.postMessage({ type: "REVERT", to: prev });
+          localStorage.setItem(FAILS, "0");
+          setTimeout(() => location.reload(), 600);
+        } catch (x) { location.reload(); }
+      });
+    } else {
+      btn.textContent = "Relaunch";
+      btn.addEventListener("click", () => location.reload());
+    }
+    box.append(msg, btn);
+    document.body.replaceChildren(box);
+  }
+
+  start().then(() => { try { localStorage.setItem(FAILS, "0"); } catch (e) { /* ignore */ } }).catch(launchFailed);
 })();

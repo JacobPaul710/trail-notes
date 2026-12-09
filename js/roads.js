@@ -31,17 +31,58 @@
   /** Is this tile saved and fresh? */
   const stale = (rec, now) => !rec || now - rec.at > REFRESH_MS;
 
+  const UNUSED_MS = 60 * 86400000;        // squares nobody has been in or been assigned for 60 days are cleared
+
+  /** Remember that this square was just used (visited or assigned). */
+  async function seen(db, k, now) {
+    const idx = (await db.get("kv", "roads:index")) || {};
+    idx[k] = now;
+    await db.put("kv", idx, "roads:index");
+  }
+
+  /** Save one square if it isn't saved or is old. Returns true if it downloaded. */
+  async function ensure(db, r, c, now) {
+    const k = key(r, c);
+    await seen(db, k, now);
+    if (!stale(await db.get("kv", "roads:" + k), now)) return false;
+    await db.put("kv", { at: now, roads: await fetchTile(r, c) }, "roads:" + k);
+    return true;
+  }
+
   /** Saves the roads for the square the phone is in and the eight around it. Quiet; skips squares already saved. */
   async function refresh(lat, lon, db, now) {
     now = now || Date.now();
     const [r0, c0] = tileOf(lat, lon);
     let got = 0;
     for (const [dr, dc] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const r = r0 + dr, c = c0 + dc, k = key(r, c);
-      if (!stale(await db.get("kv", "roads:" + k), now)) continue;
-      try { await db.put("kv", { at: now, roads: await fetchTile(r, c) }, "roads:" + k); got++; } catch (e) { return got; }
+      try { if (await ensure(db, r0 + dr, c0 + dc, now)) got++; } catch (e) { return got; }
     }
     return got;
+  }
+
+  /** Saves every square a zone covers (its polygon's box), as soon as the scout is assigned to it. */
+  async function refreshZone(poly, db, now) {
+    now = now || Date.now();
+    const la = poly.map((p) => p[0]), lo = poly.map((p) => p[1]);
+    const [r1, c1] = tileOf(Math.min(...la), Math.min(...lo)), [r2, c2] = tileOf(Math.max(...la), Math.max(...lo));
+    let got = 0, n = 0;
+    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
+      if (++n > 60) return got;
+      try { if (await ensure(db, r, c, now)) got++; } catch (e) { return got; }
+    }
+    return got;
+  }
+
+  /** Clear squares not visited or assigned for a while. */
+  async function prune(db, now) {
+    now = now || Date.now();
+    const idx = (await db.get("kv", "roads:index")) || {};
+    let gone = 0;
+    for (const [k, at] of Object.entries(idx)) {
+      if (now - at > UNUSED_MS) { await db.del("kv", "roads:" + k); delete idx[k]; gone++; }
+    }
+    if (gone) await db.put("kv", idx, "roads:index");
+    return gone;
   }
 
   /** Suggestion labels for the squares around a position (up to `max`), from what's saved on the phone. */
@@ -55,5 +96,5 @@
     return out.sort((a, b) => a.localeCompare(b));
   }
 
-  (root.TN = root.TN || {}).roads = { routeNumber, label, tileOf, stale, refresh, near, REFRESH_MS };
+  (root.TN = root.TN || {}).roads = { routeNumber, label, tileOf, stale, refresh, refreshZone, prune, near, REFRESH_MS };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -180,6 +180,8 @@
       g(p, "obstacles");
       t(p, ` earn this trail a ${lower(level)} rating.`);
     }
+    // Level 4 and up: the requirements the scout ticked for that level.
+    if (card.levelFor === level && Array.isArray(card.levelReqs) && card.levelReqs.length) t(p, ` Requirements for this rating: ${card.levelReqs.join("; ")}.`);
     // A note for the data curating team goes last: "*GPX files need stitching...", bold and blue on screen.
     const note = String(card.curatorNote || "").trim();
     if (card.curatorOn && note) {

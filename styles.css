@@ -623,3 +623,6 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .seg { display: flex; gap: 8px; margin: 6px 0; }
 .seg button { flex: 1; min-height: 44px; border-radius: 12px; border: 2px solid var(--line); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .seg button.on { border-color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); font-weight: 700; }
+.level-img { width: 100%; border-radius: 10px; display: block; margin-bottom: 10px; }
+.level-reqs { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.level-reqs .plan-check { align-items: flex-start; }

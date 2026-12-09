@@ -1653,6 +1653,8 @@
     if (needsEndsPaved(card) && !card.endsPaved) out.push("paved or unpaved (where it ends)");
     if (!(card.pois && card.pois.length) && !card.noPois) out.push("POIs (add one, or tick No POIs)");
     if (!(card.restrictions && card.restrictions.length)) out.push("seasonal or legal restrictions (pick any, or No Restrictions Found)");
+    const lv = card.answers.level && card.answers.level.status === "answered" ? card.answers.level.value : "";
+    if (lv && !TN.levels.done(card, lv)) out.push(`${lv.toLowerCase()} requirements (tap Difficulty level and pick at least one)`);
     if (!(card.miles > 0)) out.push("length in miles");
     if (!(card.hours > 0)) out.push("time it took");
     if (hasWaiting(card)) out.push("a recording still to turn into text");
@@ -1986,9 +1988,11 @@
             chosen.clear(); chosen.add(o.value);
           } else {
             card.answers[c.id] = { status: "answered", value: o.value, heard, by: "tap", at: Date.now() };
+            if (c.id === "level" && card.levelFor !== o.value) { card.levelReqs = []; card.levelFor = ""; }
             await saveCard();
             closeSheet();
             renderCard();
+            if (c.id === "level" && TN.levels.LEVELS[o.value]) levelPrompt(card, o.value);
             return;
           }
           for (const x of bubbles.children) {
@@ -2475,6 +2479,30 @@
       row.append(poiIcon(p.type), text, del);
       box.append(row);
     });
+  }
+
+  /** Level 4 and up: shows the picture for the level and a checklist. At least one must be ticked for the level to count. */
+  function levelPrompt(card, level) {
+    const L = TN.levels.LEVELS[level];
+    const body = el("div");
+    const img = el("img", "level-img"); img.src = L.img; img.alt = `${level} example`;
+    const chosen = new Set(card.levelFor === level ? card.levelReqs || [] : []);
+    const list = el("div", "level-reqs");
+    const ok = el("button", "btn-primary slim", "Confirm"); ok.type = "button"; ok.disabled = !chosen.size;
+    for (const r of L.reqs) {
+      const row = el("label", "plan-check"); const cb = el("input"); cb.type = "checkbox"; cb.checked = chosen.has(r);
+      cb.addEventListener("change", () => { cb.checked ? chosen.add(r) : chosen.delete(r); ok.disabled = !chosen.size; });
+      row.append(cb, el("span", "", r)); list.append(row);
+    }
+    const cancel = el("button", "btn-ghost slim", "Cancel"); cancel.type = "button";
+    cancel.addEventListener("click", async () => { delete card.answers.level; card.levelReqs = []; card.levelFor = ""; await saveCard(); closeSheet(); renderCard(); });
+    ok.addEventListener("click", async () => {
+      card.levelReqs = L.reqs.filter((r) => chosen.has(r)); card.levelFor = level;
+      await saveCard(); closeSheet(); renderCard();
+    });
+    const row = el("div", "confirm-row"); row.append(cancel, ok);
+    body.append(img, el("p", "confirm-text", "Pick the requirements this trail has. At least one is needed for this level to count."), list, row);
+    openSheet(`${level}: ${L.name}`, body, { noClose: true });
   }
 
   function addPoi() {

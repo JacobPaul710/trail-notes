@@ -58,3 +58,12 @@ test("nearby scouts: private spots are rounder than public ones", () => {
   assert.equal(N.round(45.5234, "public"), 45.52);
   assert.equal(N.round(45.5234, "private"), 45.5);
 });
+
+test("difficulty levels: 4 and up need requirements, 1 to 3 don't", () => {
+  require("../js/levels.js");
+  const V = globalThis.TN.levels;
+  assert.equal(V.done({}, "Level 2"), true);
+  assert.equal(V.done({}, "Level 5"), false);
+  assert.equal(V.done({ levelFor: "Level 5", levelReqs: ["x"] }, "Level 5"), true);
+  assert.equal(V.done({ levelFor: "Level 4", levelReqs: ["x"] }, "Level 5"), false);
+});

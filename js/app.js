@@ -579,7 +579,8 @@
       let vis = saved || "private";
       let lastName = ""; try { lastName = localStorage.getItem("tn-nearby-name") || ""; } catch (e) { /* ignore */ }
       const [ln, nameIn] = field("Your name", "text", (listing && listing.name) || lastName); nameIn.autocomplete = "name";
-      const [lc, contactIn] = field("Phone or email others can see", "text", myContact || "");
+      const [lc, contactIn] = field("Phone or email others can see", "text", TN.nearby.fmtPhone(myContact || ""));
+      contactIn.addEventListener("input", () => { const f = TN.nearby.fmtPhone(contactIn.value); if (f !== contactIn.value && !/[A-Za-z@]/.test(contactIn.value) && contactIn.value.replace(/\D/g, "") !== "") contactIn.value = f; });
       const seg = el("div", "seg"), pubB = el("button", "", "Public"), privB = el("button", "", "Private");
       pubB.type = privB.type = "button";
       const info = el("p", "plan-sub balanced"), msg = el("p", "plan-sub");
@@ -602,7 +603,7 @@
         save.disabled = true;
         try {
           if (!pos) { try { pos = await getPos(); } catch (e) { /* ignore */ } }
-          await N.save({ name: nameIn.value.trim(), contact: contactIn.value.trim(), visibility: vis, pos });
+          await N.save({ name: nameIn.value.trim(), contact: TN.nearby.fmtPhone(contactIn.value), visibility: vis, pos });
           try { if (vis === "public") localStorage.setItem("tn-nearby-name", nameIn.value.trim()); } catch (e) { /* ignore */ }
           notice("Saved", !pos ? "Saved. Turn on location for this app to show on the map." : vis === "public" ? "Your public profile is active on the map." : "Your profile is now private.", undefined, renderNearby);
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }

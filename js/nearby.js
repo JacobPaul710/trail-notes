@@ -40,5 +40,17 @@
   }
   const contactOf = async (uid) => ((await read("nearbyContact", uid)) || {}).contact || "";
 
-  (root.TN = root.TN || {}).nearby = { round, getMine, save, moveMe, others, contactOf };
+  /** A phone number as 555-123-4567 (a leading 1 reads 1-555-123-4567). Anything with letters or @ (an email) is left alone. */
+  function fmtPhone(text) {
+    const t = String(text || "");
+    if (/[A-Za-z@]/.test(t)) return t.trim();
+    let d = t.replace(/\D/g, "");
+    if (!d) return "";
+    let lead = "";
+    if (d.length > 10 && d[0] === "1") { lead = "1-"; d = d.slice(1); }
+    d = d.slice(0, 10);
+    return lead + [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join("-");
+  }
+
+  (root.TN = root.TN || {}).nearby = { fmtPhone, round, getMine, save, moveMe, others, contactOf };
 })(typeof self !== "undefined" ? self : globalThis);

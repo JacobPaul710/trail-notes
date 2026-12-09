@@ -97,3 +97,13 @@ test("two devices: combine, never overwrite; latest capture wins", () => {
   assert.equal(a.length, 2);
   assert.equal(a.find((x) => x.id === "a1").trails.length, 2);
 });
+
+test("phone numbers get dashes; emails are left alone", () => {
+  require("../js/nearby.js");
+  const f = globalThis.TN.nearby.fmtPhone;
+  assert.equal(f("5551234567"), "555-123-4567");
+  assert.equal(f("(555) 123-4567"), "555-123-4567");
+  assert.equal(f("555123"), "555-123");
+  assert.equal(f("15551234567"), "1-555-123-4567");
+  assert.equal(f("Jacob@mail.com"), "Jacob@mail.com");
+});

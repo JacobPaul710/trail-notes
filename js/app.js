@@ -259,7 +259,7 @@
     };
   }
 
-  const isWaiting = (c) => !!c.updatedAt && (!c.syncedAt || c.updatedAt > c.syncedAt);
+  const isWaiting = (c) => !!c.updatedAt && isFinished(c) && (!c.syncedAt || c.updatedAt > c.syncedAt);   // only trails you've finished (completed or marked not completed) go to Drive
 
   async function renderSync(all) {
     all = all || (await db.all("areacards"));
@@ -775,7 +775,7 @@
     if (!todo.length) {
       boardPush().catch(() => {});
       await renderSync(all);
-      if (tapped) notice("Nothing to send", all.some((c) => c.syncedAt) ? "Everything is already in your Drive." : "Nothing to send yet. Trails go to Drive once you've started on them.");
+      if (tapped) notice("Nothing to send", all.some((c) => c.syncedAt) ? "Everything is already in your Drive." : "Nothing to send yet. Trails go to Drive once you've finished them.");
       return;
     }
     const photosSent = quiet ? 0 : await poiPhotoStep();

@@ -597,7 +597,7 @@
         try {
           if (!pos) { try { pos = await getPos(); } catch (e) { /* ignore */ } }
           await N.save({ name: nameIn.value.trim(), contact: contactIn.value.trim(), visibility: vis, pos });
-          notice("Saved", pos ? "You're on the map." : "Saved. Turn on location for this app to show on the map.", undefined, renderNearby);
+          notice("Saved", pos ? `Your ${vis} profile is active on the map.` : "Saved. Turn on location for this app to show on the map.", undefined, renderNearby);
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }
         save.disabled = false;
       });

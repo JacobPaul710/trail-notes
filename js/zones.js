@@ -9,7 +9,7 @@
   // box(south, north, west, east) -> corner points [lat, lon]. days = days of work.
   const box = (s, n, w, e) => [[n, w], [n, e], [s, e], [s, w]];
   const ZONES = [
-    { name: "Mount Hood A", color: "#e05252", days: 5, poly: box(45.3, 45.8, -122.0, -121.3) },
+    { name: "Mount Hood A", color: "#e05252", days: 5, poly: box(45.3, 45.58, -122.0, -121.3) },
     { name: "Mount Hood B", color: "#ff9b71", days: 5, poly: box(44.8, 45.3, -122.0, -121.3) },
     { name: "Tillamook", color: "#2bb5a5", days: 5, poly: box(45.2, 45.8, -123.95, -123.4) },
     { name: "Gifford A", color: "#3fb950", days: 5, poly: box(46.25, 46.65, -122.2, -121.5) },

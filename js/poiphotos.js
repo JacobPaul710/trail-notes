@@ -44,7 +44,7 @@
     return dayKey({ y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() });
   }
 
-  /** Smaller copy of a photo (longest side 1600 px, JPEG). Falls back to the original if the phone can't decode it. */
+  /** Smaller copy of a photo (same pixels, lower JPEG quality). Falls back to the original if the phone can't decode it. */
   async function shrink(file) {
     try {
       const bmp = await createImageBitmap(file);

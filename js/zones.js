@@ -21,6 +21,20 @@
     { name: "Tahoe", color: "#58a6ff", days: 5, poly: box(38.85, 39.35, -120.4, -119.8) },
     { name: "Yosemite", color: "#ffa657", days: 5, poly: box(37.45, 38.25, -119.95, -119.15) },
   ];
+  // Five sides each, a different shape for each zone, always inside the zone's box (so they still never overlap).
+  const SHAPES = [   // [east, north] as fractions of the box
+    [[.5, 1], [1, .62], [.82, 0], [.18, 0], [0, .62]],
+    [[.15, .95], [.9, 1], [1, .3], [.55, 0], [0, .4]],
+    [[.3, 1], [.95, .85], [.85, .1], [.2, 0], [0, .55]],
+    [[.1, .8], [.6, 1], [1, .55], [.7, 0], [.05, .1]],
+    [[.4, 1], [1, .9], [.9, .2], [.35, 0], [0, .35]],
+    [[.2, .9], [.8, 1], [1, .5], [.75, .05], [0, .2]],
+  ];
+  ZONES.forEach((z, i) => {
+    const la = z.poly.map((q) => q[0]), lo = z.poly.map((q) => q[1]);
+    const s0 = Math.min(...la), n0 = Math.max(...la), w0 = Math.min(...lo), e0 = Math.max(...lo);
+    z.poly = SHAPES[i % SHAPES.length].map(([fx, fy]) => [s0 + (n0 - s0) * fy, w0 + (e0 - w0) * fx]);
+  });
   for (const z of ZONES) z.pt = { lat: z.poly.reduce((t, p) => t + p[0], 0) / z.poly.length, lon: z.poly.reduce((t, p) => t + p[1], 0) / z.poly.length };
   // MOCK scouts shown on the map in the beta (remove with the mock zones).
   const MOCK_SCOUTS = [

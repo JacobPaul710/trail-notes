@@ -629,10 +629,10 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 
 /* Sidebar launch buttons follow the theme (Forest Green keeps its green / amber / red) */
 :root { --plan-c: #5fbf78; --zone-c: #f0a500; --bug-c: #d9534f; }
-:root[data-theme="mono"] { --plan-c: #ffffff; --zone-c: #ffffff; --bug-c: #9a9a9a; }
+:root[data-theme="mono"] { --plan-c: #ffffff; --zone-c: #ffffff; --bug-c: #d9534f; }
 :root[data-theme="dusk"] { --plan-c: #e08a3c; --zone-c: #e08a3c; --bug-c: #d9726a; }
 :root[data-mode="day"] { --plan-c: #2e9a4f; --zone-c: #a8760a; --bug-c: #c0392b; }
-:root[data-theme="mono"][data-mode="day"] { --plan-c: #000000; --zone-c: #000000; --bug-c: #6b6b6b; }
+:root[data-theme="mono"][data-mode="day"] { --plan-c: #000000; --zone-c: #000000; --bug-c: #c0392b; }
 :root[data-theme="dusk"][data-mode="day"] { --plan-c: #b85a24; --zone-c: #b85a24; --bug-c: #b0382c; }
 
 /* Fields are 16px or bigger so the iPhone never zooms in when one is tapped */

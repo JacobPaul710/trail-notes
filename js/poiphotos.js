@@ -1,7 +1,7 @@
 "use strict";
 // POI photos: pick them from the camera roll at sync, shrink them, group them by the day they were taken.
 (function (root) {
-  const MAX_SIDE = 1600, QUALITIES = [0.6, 0.5, 0.4], TARGET = 0.3;   // aim for about 70% smaller; never lower than 0.4 so the details stay readable
+  const QUALITIES = [0.6, 0.5, 0.4], TARGET = 0.3;   // quality only, never fewer pixels; aims for about 70% smaller, never below 0.4 so the details stay readable
 
   /** The "date taken" inside a JPEG (EXIF DateTimeOriginal) as { y, m, d } or null. */
   function exifDate(buf) {
@@ -48,10 +48,9 @@
   async function shrink(file) {
     try {
       const bmp = await createImageBitmap(file);
-      const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
       const c = document.createElement("canvas");
-      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      c.width = bmp.width; c.height = bmp.height;
+      c.getContext("2d").drawImage(bmp, 0, 0);
       if (bmp.close) bmp.close();
       let best = null;
       for (const q of QUALITIES) {

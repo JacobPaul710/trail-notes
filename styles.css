@@ -45,7 +45,7 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; touch-action: manipulation; }   /* no double-tap zoom; pinch still works */
+html, body { margin: 0; height: 100%; touch-action: pan-x pan-y; }   /* no pinch or double-tap zoom on the app (the maps handle their own pinch) */
 body {
   background: var(--bg);
   color: var(--text);
@@ -634,3 +634,6 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 :root[data-mode="day"] { --plan-c: #2e9a4f; --zone-c: #a8760a; --bug-c: #c0392b; }
 :root[data-theme="mono"][data-mode="day"] { --plan-c: #000000; --zone-c: #000000; --bug-c: #6b6b6b; }
 :root[data-theme="dusk"][data-mode="day"] { --plan-c: #b85a24; --zone-c: #b85a24; --bug-c: #b0382c; }
+
+/* Fields are 16px or bigger so the iPhone never zooms in when one is tapped */
+select, input[type="number"], input[type="date"], input[type="search"], input[type="email"], input[type="tel"] { font-size: 16px; }

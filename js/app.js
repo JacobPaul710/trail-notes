@@ -3004,6 +3004,8 @@
         else toast(`You have the latest version (${label(mine)}).`);
       } finally { verBusy = false; }
     }
+    // iPhone pinch zoom on the page itself is off (the maps still pinch with their own touch handling)
+    for (const g of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(g, (e) => { if (!e.target.closest || !e.target.closest(".zmap")) e.preventDefault(); });
     document.querySelectorAll(".ver-hit").forEach((b) => b.addEventListener("click", checkForUpdate));
     // The side-menu button that shows only when a newer version is published.
     let latestSeen = "";

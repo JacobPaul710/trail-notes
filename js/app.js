@@ -1684,12 +1684,26 @@
     $("lt-read").textContent = typed ? `Read: ${bits.join(" · ") || "nothing yet"}${need.length ? ` (still need ${need.join(" and ")})` : ""}` : "";
   }
 
+  let lastSaveWarn = 0;
+  /** Saves the open trail on the phone. If the phone can't store it, the scout is told and the trail stays on screen (the next change tries again). Returns true when saved. */
   async function saveCard() {
     const c = state.current;
     c.updatedAt = Date.now();   // anything newer than the last sync is waiting to go to Drive
-    state.cards.set(c.number, c);
-    await db.put("areacards", c);
-    if (state.area) { state.area.worked = Date.now(); await saveAreas(); }   // this location moves to the top
+    try {
+      await db.put("areacards", c);
+      state.cards.set(c.number, c);
+      if (state.area) { state.area.worked = Date.now(); await saveAreas(); }   // this location moves to the top
+      return true;
+    } catch (e) {
+      if (Date.now() - lastSaveWarn > 8000) {
+        lastSaveWarn = Date.now();
+        const full = e && (e.name === "QuotaExceededError" || /quota|full/i.test(e.message || ""));
+        notice(full ? "Phone storage is full" : "Couldn't save", full
+          ? "Your phone's storage is full, so your latest change was not saved. Free up space on your phone, then keep going. Your next change will save everything."
+          : "Your latest change was not saved. Your phone's storage may be full. Free up space on your phone, then keep going. Your next change will try again.");
+      }
+      return false;
+    }
   }
 
   function setPaved(v) {

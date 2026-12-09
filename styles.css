@@ -565,13 +565,13 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .plan-row:last-child { border-bottom: 0; }
 .plan-row small { display: block; color: var(--muted); font-size: 12px; }
 .plan-msg { text-align: center; font-size: 14px; line-height: 1.5; }
-.plan-launch { min-height: 50px; border-radius: 12px; border: 2px solid var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); font-size: 16px; font-weight: 700; letter-spacing: .3px; text-align: center; cursor: pointer; }
+.plan-launch { min-height: 50px; border-radius: 12px; border: 2px solid var(--plan-c); background: color-mix(in srgb, var(--plan-c) 14%, transparent); color: var(--plan-c); font-size: 16px; font-weight: 700; letter-spacing: .3px; text-align: center; cursor: pointer; }
 .plan-check { flex-direction: row !important; align-items: center; gap: 10px !important; font-size: 13px; }
 .plan-check input { width: 22px; height: 22px; flex-shrink: 0; }
 
 /* Zone planner button + screen: an "admin console" look, very different from the rest */
-.zone-launch { margin-top: 8px; min-height: 50px; border-radius: 12px; border: 2px solid #f0a500; background: color-mix(in srgb, #f0a500 14%, transparent); color: #f0a500; font-size: 16px; font-weight: 700; letter-spacing: .3px; text-align: center; cursor: pointer; }
-.bug-btn { margin-top: 8px; min-height: 44px; border-radius: 12px; border: 1px solid color-mix(in srgb, #d9534f 55%, transparent); background: color-mix(in srgb, #d9534f 8%, transparent); color: #d9534f; font-size: 15px; text-align: center; cursor: pointer; }
+.zone-launch { margin-top: 8px; min-height: 50px; border-radius: 12px; border: 2px solid var(--zone-c); background: color-mix(in srgb, var(--zone-c) 14%, transparent); color: var(--zone-c); font-size: 16px; font-weight: 700; letter-spacing: .3px; text-align: center; cursor: pointer; }
+.bug-btn { margin-top: 8px; min-height: 44px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--bug-c) 55%, transparent); background: color-mix(in srgb, var(--bug-c) 8%, transparent); color: var(--bug-c); font-size: 15px; text-align: center; cursor: pointer; }
 .scout-row { min-height: 44px; padding: 0 12px; border-radius: 2px; border: 1px solid #1f3a4d; background: transparent; color: var(--text); font: inherit; font-size: 13px; letter-spacing: 1px; text-align: left; cursor: pointer; }
 .zone-launch[hidden] { display: none; }
 .view.admin { --bg: #0b0f14; --card: #111a23; --line: #1f3a4d; --title: #f0a500; --text: #b7c9d9; --muted: #6f8aa3; --btn-top: #f0a500; --btn-text: #0b0f14; --btn-line: #f0a500; background: #0b0f14; color: var(--text); min-height: 100vh; font-family: ui-monospace, Menlo, Consolas, monospace; }
@@ -626,3 +626,11 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .level-img { width: 100%; border-radius: 10px; display: block; margin-bottom: 10px; }
 .level-reqs { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
 .level-reqs .plan-check { align-items: flex-start; }
+
+/* Sidebar launch buttons follow the theme (Forest Green keeps its green / amber / red) */
+:root { --plan-c: #5fbf78; --zone-c: #f0a500; --bug-c: #d9534f; }
+:root[data-theme="mono"] { --plan-c: #ffffff; --zone-c: #c8c8c8; --bug-c: #9a9a9a; }
+:root[data-theme="dusk"] { --plan-c: #e08a3c; --zone-c: #f0c27a; --bug-c: #d9726a; }
+:root[data-mode="day"] { --plan-c: #2e9a4f; --zone-c: #a8760a; --bug-c: #c0392b; }
+:root[data-theme="mono"][data-mode="day"] { --plan-c: #000000; --zone-c: #4a4a4a; --bug-c: #6b6b6b; }
+:root[data-theme="dusk"][data-mode="day"] { --plan-c: #b85a24; --zone-c: #8a5a14; --bug-c: #b0382c; }

@@ -45,7 +45,7 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; touch-action: manipulation; }   /* no double-tap zoom; pinch still works */
 body {
   background: var(--bg);
   color: var(--text);

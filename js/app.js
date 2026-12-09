@@ -582,7 +582,7 @@
       const [lc, contactIn] = field("Phone or email others can see", "text", myContact || "");
       const seg = el("div", "seg"), pubB = el("button", "", "Public"), privB = el("button", "", "Private");
       pubB.type = privB.type = "button";
-      const info = el("p", "plan-sub"), msg = el("p", "plan-sub");
+      const info = el("p", "plan-sub balanced"), msg = el("p", "plan-sub");
       const save = el("button", "btn-primary", "Save"); save.type = "button";
       const paint = () => {
         pubB.classList.toggle("on", vis === "public"); privB.classList.toggle("on", vis === "private");

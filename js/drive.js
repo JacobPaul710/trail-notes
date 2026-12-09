@@ -204,6 +204,27 @@
     return list.length ? list : null;
   }
 
+
+  /** Device sync: one small file per trail (and one for the locations) in "Trail Notes / Devices". */
+  async function devicesFolder() { return subfolder(await folderId(), "Devices"); }
+  async function listDevices() {
+    const f = await devicesFolder(), out = [];
+    let page = "";
+    do {
+      const q = `'${f}' in parents and trashed=false`;
+      const r = await call(`${API}?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id,name)&pageSize=200&spaces=drive${page ? `&pageToken=${page}` : ""}`);
+      out.push(...(r.files || [])); page = r.nextPageToken || "";
+    } while (page);
+    return out;
+  }
+  async function readDevice(id) {
+    const t = stored();
+    const res = await fetch(`${API}/${id}?alt=media`, { headers: { Authorization: `Bearer ${t.token}` } });
+    if (!res.ok) throw new Error("Couldn't read the other device's copy.");
+    return res.json();
+  }
+  async function writeDevice(name, json) { await putFile(await devicesFolder(), name, json); }
+
   /** files = [{ name, json, done? }]. Calls onEach(index) after each one lands. */
   async function upload(files, onEach) {
     const folder = await folderId();
@@ -213,5 +234,5 @@
     }
   }
 
-  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
+  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, listDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
 })(self);

@@ -78,3 +78,22 @@ test("forest roads: labels and refresh timing", () => {
   assert.equal(R.stale({ at: 1000 }, 1000 + 86400000), false);
   assert.equal(R.stale({ at: 0 }, R.REFRESH_MS + 1), true);
 });
+
+test("two devices: combine, never overwrite; latest capture wins", () => {
+  require("../js/devsync.js");
+  const D = globalThis.TN.devsync;
+  const phone = { key: "a:1", number: 1, status: "in-progress", updatedAt: 100, startFrom: "FS 9N14", answers: { surface: { value: "Gravel", at: 50 }, width: { value: "Single", at: 90 } }, pois: [{ id: "p1" }], segments: [{ start: 1, end: null }] };
+  const tablet = { key: "a:1", number: 1, status: "in-progress", updatedAt: 200, startFrom: "", answers: { surface: { value: "Dirt", at: 150 }, grade: { value: "6", at: 160 } }, pois: [{ id: "p2" }], segments: [{ start: 1, end: 9 }] };
+  const m = D.mergeCard(phone, tablet);
+  assert.equal(m.startFrom, "FS 9N14");                       // only the phone had it
+  assert.equal(m.answers.surface.value, "Dirt");              // captured later on the tablet
+  assert.equal(m.answers.width.value, "Single");              // only the phone had it
+  assert.equal(m.answers.grade.value, "6");                   // only the tablet had it
+  assert.equal(m.pois.length, 2);
+  assert.deepEqual(m.segments, [{ start: 1, end: 9 }]);
+  assert.equal(m.updatedAt, 200);
+  assert.equal(D.mergeCard({ ...phone, status: "done" }, tablet).status, "done");   // finished beats in progress
+  const a = D.mergeAreas([{ id: "a1", name: "Tahoe", trails: [{ number: 1, name: "X" }], at: 1 }], [{ id: "a1", name: "Tahoe", trails: [{ number: 2, name: "Y" }], at: 1 }, { id: "a2", name: "Hood", trails: [], at: 2 }]);
+  assert.equal(a.length, 2);
+  assert.equal(a.find((x) => x.id === "a1").trails.length, 2);
+});

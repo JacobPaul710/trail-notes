@@ -773,6 +773,45 @@
     } catch (e) { /* no location or no signal: the boxes just take typed names */ }
   }
 
+  /** More than one device: combine this device's trails with the copies in Drive, then put the combined copy back. */
+  async function deviceSync() {
+    if (!navigator.onLine || !drive.tokenValid()) return 0;
+    const D = TN.devsync;
+    let changed = 0;
+    try {
+      const files = await drive.listDevices();
+      const byName = new Map(files.map((f) => [f.name, f.id]));
+      // Locations
+      const areasFile = byName.get("areas.json");
+      const remoteAreas = areasFile ? await drive.readDevice(areasFile) : [];
+      const mergedAreas = D.mergeAreas(state.areas, remoteAreas);
+      if (!D.same(mergedAreas, state.areas)) { const cur = state.area && state.area.id; state.areas = mergedAreas; if (cur) state.area = mergedAreas.find((a) => a.id === cur) || state.area; await saveAreas(); changed++; }
+      if (!D.same(mergedAreas, remoteAreas)) await drive.writeDevice("areas.json", JSON.stringify(mergedAreas));
+      // Trails: everything on Drive and everything here
+      const local = new Map((await db.all("areacards")).map((c) => [c.key, c]));
+      const names = new Map();
+      for (const f of files) if (/^card_.+\.json$/.test(f.name)) names.set(f.name, f.id);
+      for (const c of local.values()) names.set(`card_${c.key.replace(/[^A-Za-z0-9_-]/g, "_")}.json`, names.get(`card_${c.key.replace(/[^A-Za-z0-9_-]/g, "_")}.json`) || null);
+      for (const [name, id] of names) {
+        const remote = id ? await drive.readDevice(id) : null;
+        const mine = remote ? local.get(remote.key) : [...local.values()].find((c) => `card_${c.key.replace(/[^A-Za-z0-9_-]/g, "_")}.json` === name);
+        if (!mine && !remote) continue;
+        if (remote && !state.areas.some((a) => a.id === remote.area)) continue;
+        const merged = D.mergeCard(mine, remote);
+        const mineChanged = !mine || !D.same(D.content(merged), D.content(mine));
+        if (mineChanged) {
+          const toSave = { ...merged, updatedAt: Math.max(merged.updatedAt || 0, Date.now()) };   // anything combined goes to Drive again on the next send
+          await db.put("areacards", toSave); local.set(toSave.key, toSave);
+          if (state.current && state.current.key === toSave.key) state.current = toSave;
+          state.cards.set(toSave.number, toSave);
+          changed++;
+        }
+        if (!remote || !D.same(D.content(merged), D.content(remote))) await drive.writeDevice(name, JSON.stringify(D.forDrive(merged)));
+      }
+    } catch (e) { /* offline or signed out: try again next time */ }
+    return changed;
+  }
+
   async function runSync(quiet, tapped) {
     if (state.syncing) return;
     if (!navigator.onLine) { if (!quiet) notice("No signal", "Sync needs signal. Your trails are safe on this phone and will send when you're back online."); return; }
@@ -781,6 +820,7 @@
       drive.signIn(true);              // Google asks once, then sends you straight back and it syncs
       return;
     }
+    if (await deviceSync()) { await renderAreas(); if (state.view === "area") renderArea(); }
     const all = await db.all("areacards");
     const todo = all.filter(isWaiting);
     if (!todo.length) {

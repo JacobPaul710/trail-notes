@@ -67,3 +67,14 @@ test("difficulty levels: 4 and up need requirements, 1 to 3 don't", () => {
   assert.equal(V.done({ levelFor: "Level 5", levelReqs: ["x"] }, "Level 5"), true);
   assert.equal(V.done({ levelFor: "Level 4", levelReqs: ["x"] }, "Level 5"), false);
 });
+
+test("forest roads: labels and refresh timing", () => {
+  require("../js/roads.js");
+  const R = globalThis.TN.roads;
+  assert.equal(R.routeNumber("09N14"), "FS 9N14");
+  assert.equal(R.label({ id: "09N14", name: "Barker Pass" }), "Barker Pass (FS 9N14)");
+  assert.equal(R.label({ id: "09N14", name: "" }), "FS 9N14");
+  assert.equal(R.stale(null, 1), true);
+  assert.equal(R.stale({ at: 1000 }, 1000 + 86400000), false);
+  assert.equal(R.stale({ at: 0 }, R.REFRESH_MS + 1), true);
+});

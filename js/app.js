@@ -763,6 +763,16 @@
     });
   }
 
+  /** Forest road suggestions: save the roads around where the phone is when it has signal, and offer them while typing. */
+  async function roadsFill() {
+    try {
+      const pos = await getPos();
+      if (navigator.onLine) { const got = await TN.roads.refresh(pos.latitude, pos.longitude, db); if (got) console.info("Saved roads for", got, "squares"); }
+      const list = await TN.roads.near(pos.latitude, pos.longitude, db, 600);
+      $("road-list").replaceChildren(...list.map((l) => Object.assign(document.createElement("option"), { value: l })));
+    } catch (e) { /* no location or no signal: the boxes just take typed names */ }
+  }
+
   async function runSync(quiet, tapped) {
     if (state.syncing) return;
     if (!navigator.onLine) { if (!quiet) notice("No signal", "Sync needs signal. Your trails are safe on this phone and will send when you're back online."); return; }
@@ -1616,7 +1626,7 @@
     renderTiming();
     renderCard();
     await renderRecordings();
-    show("card");
+    show("card"); roadsFill();
   }
 
   function showLengthTime(card) {
@@ -2011,7 +2021,7 @@
       fieldBox = el("div", "field-box");
       const lab = el("label", "small-label", c.field.label);
       input = document.createElement("input");
-      input.type = "text"; input.autocomplete = "off"; input.placeholder = c.field.placeholder || "";
+      input.type = "text"; input.autocomplete = "off"; input.placeholder = c.field.placeholder || ""; input.setAttribute("list", "road-list");
       input.value = card[c.field.key] || "";
       input.id = "crit-field";
       lab.htmlFor = "crit-field";

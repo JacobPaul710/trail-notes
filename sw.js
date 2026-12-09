@@ -1,6 +1,6 @@
 // Offline: keep a copy of the app on the phone, so it opens with no signal.
 // Bump VERSION whenever any app file changes, so phones pick up the update.
-const VERSION = "trail-notes-v0.30.5";
+const VERSION = "trail-notes-v0.31.0";
 const CDN = "trail-notes-cdn"; // the speech library, kept across updates
 const SPEECH = "trail-notes-speech"; // the speech model installed with the app, kept across updates
 const FILES = [
@@ -23,6 +23,7 @@ const FILES = [
   "js/poiphotos.js",
   "js/nearby.js",
   "js/levels.js",
+  "js/roads.js",
   "img/level-4.jpg",
   "img/level-5.jpg",
   "img/level-6.jpg",

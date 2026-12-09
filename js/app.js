@@ -700,7 +700,7 @@
     });
   }
 
-  async function runSync(quiet) {
+  async function runSync(quiet, tapped) {
     if (state.syncing) return;
     if (!navigator.onLine) { if (!quiet) notice("No signal", "Sync needs signal. Your trails are safe on this phone and will send when you're back online."); return; }
     if (!drive.tokenValid()) {
@@ -713,7 +713,7 @@
     if (!todo.length) {
       boardPush().catch(() => {});
       await renderSync(all);
-      if (!quiet) notice("Nothing to send", all.some((c) => c.syncedAt) ? "Everything is already in your Drive." : "Nothing to send yet. Trails go to Drive once you've started on them.");
+      if (tapped) notice("Nothing to send", all.some((c) => c.syncedAt) ? "Everything is already in your Drive." : "Nothing to send yet. Trails go to Drive once you've started on them.");
       return;
     }
     const photosSent = quiet ? 0 : await poiPhotoStep();
@@ -2805,7 +2805,7 @@
       }
       tweaking = false;
     }).observe(document.body, { childList: true, characterData: true, subtree: true });
-    $("sync-btn").addEventListener("click", () => runSync(false));
+    $("sync-btn").addEventListener("click", () => runSync(false, true));
     $("area-vehicle").addEventListener("change", async () => {
       if (!state.area) return;
       state.area.vehicle = $("area-vehicle").value;

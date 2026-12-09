@@ -2745,7 +2745,6 @@
       toast("Paste the new sheet's link on Home.");
     });
     $("area-delete").addEventListener("click", deleteArea);
-    $("trail-delete").addEventListener("click", deleteTrail);
     window.addEventListener("online", () => refreshSheetAreas());
     window.addEventListener("offline", renderSheetPanel);
     $("change-link").addEventListener("click", () => {

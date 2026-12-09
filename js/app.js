@@ -304,7 +304,7 @@
     if (g) {
       g.textContent = "";
       if (!drive.linked()) g.textContent = "Not signed in.";
-      else if (drive.account()) { g.append(Object.assign(document.createElement("span"), { className: "acct-lead", textContent: "Signed in as" }), Object.assign(document.createElement("strong"), { className: "acct", textContent: drive.account() })); }
+      else if (drive.account()) { g.append(Object.assign(document.createElement("span"), { className: "acct-lead", textContent: "Signed in as" }), Object.assign(document.createElement("strong"), { className: "acct", textContent: (drive.account() || "").replace(/^./, (c) => c.toUpperCase()) })); }
       else g.textContent = "Signed in.";
       $("drawer-signout").hidden = !drive.linked();
       $("drawer-signin").hidden = drive.linked();

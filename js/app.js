@@ -1698,9 +1698,9 @@
       if (Date.now() - lastSaveWarn > 8000) {
         lastSaveWarn = Date.now();
         const full = e && (e.name === "QuotaExceededError" || /quota|full/i.test(e.message || ""));
-        notice(full ? "Phone storage is full" : "Couldn't save", full
-          ? "Your phone's storage is full, so your latest change was not saved. Free up space on your phone, then keep going. Your next change will save everything."
-          : "Your latest change was not saved. Your phone's storage may be full. Free up space on your phone, then keep going. Your next change will try again.");
+        notice("Save failed", full
+          ? "Device storage is full. Remove unused apps, photos or files to create space, then try again."
+          : "Device storage may be full. Remove unused apps, photos or files to create space, then try again.");
       }
       return false;
     }

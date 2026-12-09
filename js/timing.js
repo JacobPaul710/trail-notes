@@ -9,7 +9,7 @@
   const segs = (card) => (card && Array.isArray(card.segments) ? card.segments : []);
   const openSeg = (card) => segs(card).find((s) => s.end == null) || null;
 
-  /** "none" (never started) | "running" | "paused" | "stopped" (Stop was tapped: finished timing) */
+  /** "none" (never started) | "running" | "paused" | "stopped" (Stop was tapped; it can still be resumed) */
   function stateOf(card) {
     if (openSeg(card)) return "running";
     if (card && card.timingStoppedAt && segs(card).length) return "stopped";
@@ -19,6 +19,7 @@
   /** Begin (or resume) a trail: opens a new segment. Does nothing if it's already running. `offsetMs` = camera clock minus phone clock, when known. */
   function start(card, now, offsetMs) {
     if (openSeg(card)) return false;
+    delete card.timingStoppedAt;   // resuming after Stop picks the timing back up
     card.segments = [...segs(card), { start: now, end: null, ...(Number.isFinite(offsetMs) ? { offsetMs } : {}) }];
     return true;
   }
@@ -32,7 +33,7 @@
     return true;
   }
 
-  /** Stop (like a stopwatch's Stop): ends the timing for good. Closes the running stretch if there is one. */
+  /** Stop: ends the timing, but Resume (start) picks it back up. Closes the running stretch if there is one. */
   function stop(card, now) {
     if (!segs(card).length) return false;
     pause(card, now);
@@ -41,13 +42,13 @@
     return true;
   }
 
-  /** The timing as a plain log: [{ label, at }] such as "Trail started" at 9:14. The last stretch's end reads "finished" once the trail is stopped or done. */
+  /** The timing as a plain log: [{ label, at }] such as "Trail started" at 9:14. The last stretch's end reads "finished" once the trail is done, or "stopped" after Stop. */
   function log(card, finished) {
     const out = [];
     const list = segs(card);
     list.forEach((s, i) => {
       out.push({ label: i === 0 ? "Trail started" : "Trail resumed", at: s.start });
-      if (s.end != null) out.push({ label: i === list.length - 1 && (finished || card.timingStoppedAt) ? "Trail finished" : "Trail paused", at: s.end });
+      if (s.end != null) out.push({ label: i === list.length - 1 && finished ? "Trail finished" : i === list.length - 1 && card.timingStoppedAt ? "Trail stopped" : "Trail paused", at: s.end });
     });
     return out;
   }

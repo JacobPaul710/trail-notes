@@ -117,9 +117,12 @@ test("timing log reads like a stopwatch: started, paused, resumed, finished", ()
   T.start(c, t0 + 900000);
   assert.equal(T.stop(c, t0 + 1500000), true);
   assert.equal(T.stateOf(c), "stopped");
-  assert.deepEqual(T.log(c, false).map((l) => l.label), ["Trail started", "Trail paused", "Trail resumed", "Trail finished"]);
+  assert.deepEqual(T.log(c, false).map((l) => l.label), ["Trail started", "Trail paused", "Trail resumed", "Trail stopped"]);
   assert.equal(T.paused([c]).length, 0);   // a stopped trail is not in the Resume list
   assert.equal(T.totalMs(c, t0 + 9999999), 1200000);
+  // Resume works after Stop
+  assert.equal(T.start(c, t0 + 2000000), true);
+  assert.equal(T.stateOf(c), "running");
   // a trail finished from the app (status done) with no Stop also ends with "finished"
   const d = {}; T.start(d, t0); T.pause(d, t0 + 1000);
   assert.deepEqual(T.log(d, true).map((l) => l.label), ["Trail started", "Trail finished"]);

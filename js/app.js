@@ -1840,14 +1840,13 @@
     const btn = $("timing-btn"), stop = $("timing-stop");
     const label = $("timing-state");
     $("timing-panel").hidden = done && st === "none";
-    btn.hidden = st === "stopped";
     btn.disabled = done;
-    btn.textContent = st === "running" ? "Pause" : st === "paused" ? "Resume" : "Start";
+    btn.textContent = st === "running" ? "Pause" : st === "paused" || st === "stopped" ? "Resume" : "Start";
     btn.className = st === "running" ? "btn-warn wide" : "btn-primary wide";
     stop.hidden = !(st === "running" || st === "paused");
     label.className = `timing-state${st === "running" ? " running" : ""}`;
     const total = TN.timing.clock(TN.timing.totalMs(card, Date.now()));
-    label.textContent = st === "running" ? `Recording · ${total}` : st === "paused" ? `Paused · ${total}` : st === "stopped" ? `Finished · ${total}` : "Not started";
+    label.textContent = st === "running" ? `Recording · ${total}` : st === "paused" ? `Paused · ${total}` : st === "stopped" ? `Stopped · ${total}` : "Not started";
     $("timing-note").hidden = st !== "none";
     const log = $("timing-log");
     const lines = TN.timing.log(card, done);
@@ -2824,7 +2823,7 @@
     $("timing-stop").addEventListener("click", async () => {
       const card = state.current;
       if (!card) return;
-      if (!(await confirmAsk("Stop timing this trail?", "Stop ends the timing for good. You can't resume it afterward.", "Stop"))) return;
+      if (!(await confirmAsk("Stop timing this trail?", "You can tap Resume afterward if you stopped by mistake.", "Stop"))) return;
       TN.timing.stop(card, Date.now());
       await putTimed(card);
       renderTiming();

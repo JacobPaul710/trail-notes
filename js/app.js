@@ -575,21 +575,26 @@
       let pos = null;
       try { pos = await getPos(); } catch (e) { /* location is optional */ }
       if (listing && pos) N.moveMe(listing, pos).catch(() => {});
-      let vis = (listing && listing.visibility) || "private";
-      const [ln, nameIn] = field("Your name", "text", (listing && listing.name) || ""); nameIn.autocomplete = "name";
+      const saved = listing && listing.visibility;          // what's on the map right now
+      let vis = saved || "private";
+      let lastName = ""; try { lastName = localStorage.getItem("tn-nearby-name") || ""; } catch (e) { /* ignore */ }
+      const [ln, nameIn] = field("Your name", "text", (listing && listing.name) || lastName); nameIn.autocomplete = "name";
       const [lc, contactIn] = field("Phone or email others can see", "text", myContact || "");
       const seg = el("div", "seg"), pubB = el("button", "", "Public"), privB = el("button", "", "Private");
       pubB.type = privB.type = "button";
       const info = el("p", "plan-sub"), msg = el("p", "plan-sub");
+      const save = el("button", "btn-primary", "Save"); save.type = "button";
       const paint = () => {
         pubB.classList.toggle("on", vis === "public"); privB.classList.toggle("on", vis === "private");
-        info.textContent = vis === "public" ? "Other scouts see your name and can tap it to get your contact info." : "Other scouts see \"Private scout\" in a rough spot. Your name and contact stay hidden.";
-        ln.hidden = lc.hidden = vis !== "public";
+        const changed = vis !== saved;
+        info.textContent = !changed ? `Your ${saved} profile is active on the map.`
+          : vis === "public" ? "Other scouts will see your name and can tap it to get your contact info." : "Other scouts will see \"Private scout\" in a rough spot. Your name and contact stay hidden.";
+        ln.hidden = lc.hidden = !(changed && vis === "public");   // the form only shows when there's something to save
+        save.hidden = !changed;
       };
       pubB.addEventListener("click", () => { vis = "public"; paint(); });
       privB.addEventListener("click", () => { vis = "private"; paint(); });
       seg.append(pubB, privB); paint();
-      const save = el("button", "btn-primary", "Save"); save.type = "button";
       save.addEventListener("click", async () => {
         msg.textContent = "";
         if (vis === "public" && (!nameIn.value.trim() || !contactIn.value.trim())) { msg.textContent = "Enter your name and a phone or email to be public."; return; }
@@ -597,7 +602,8 @@
         try {
           if (!pos) { try { pos = await getPos(); } catch (e) { /* ignore */ } }
           await N.save({ name: nameIn.value.trim(), contact: contactIn.value.trim(), visibility: vis, pos });
-          notice("Saved", pos ? `Your ${vis} profile is active on the map.` : "Saved. Turn on location for this app to show on the map.", undefined, renderNearby);
+          try { if (vis === "public") localStorage.setItem("tn-nearby-name", nameIn.value.trim()); } catch (e) { /* ignore */ }
+          notice("Saved", !pos ? "Saved. Turn on location for this app to show on the map." : vis === "public" ? "Your public profile is active on the map." : "Your profile is now private.", undefined, renderNearby);
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }
         save.disabled = false;
       });
@@ -611,7 +617,12 @@
             notice(d.name || "Scout", c ? `Contact: ${c}` : "No contact shared.");
           } }
         : { lat: d.lat, lon: d.lon, kind: "priv", label: "Private", onTap: () => notice("Private scout", "This scout's name and contact are hidden.") });
-      if (pos) dots.push({ lat: pos.latitude, lon: pos.longitude, kind: "me", label: "You" });
+      if (pos) dots.push({
+        lat: saved ? N.round(pos.latitude, saved) : pos.latitude, lon: saved ? N.round(pos.longitude, saved) : pos.longitude, kind: "me", label: "You",   // placed where others see you
+        onTap: () => saved === "public" ? notice(`${listing.name || "You"} (how others see you)`, `Contact: ${myContact || "none shared"}`)
+          : saved === "private" ? notice("Private scout (how others see you)", "Your name and contact are hidden.")
+          : notice("You", "You're not on the map yet. Pick Public or Private and tap Save."),
+      });
       TN.zones.drawMap(mapBox, dots, []);
     } catch (e) { planMsg("nearby", e.message || "Something went wrong.", "Try again", renderNearby); }
   }

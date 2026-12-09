@@ -179,7 +179,7 @@
 
     function render() {
       const c = px(center.lat, center.lon, z), left = c.x - W / 2, top = c.y - H / 2, max = 2 ** z;
-      tiles.textContent = ""; svg.textContent = ""; pins.textContent = "";
+      tiles.textContent = ""; svg.textContent = ""; pins.textContent = ""; spots = [];
       pins.style.setProperty("--dot", `${Math.max(7, Math.min(20, 2 * z - 5))}px`);   // dots grow as you zoom in
       for (let tx = Math.floor(left / 256); tx <= Math.floor((left + W) / 256); tx++) for (let ty = Math.floor(top / 256); ty <= Math.floor((top + H) / 256); ty++) {
         if (ty < 0 || ty >= max) continue;
@@ -201,6 +201,7 @@
         const m = document.createElement("div"); m.className = `zmap-pin ${p.kind}`; m.style.left = `${x}px`; m.style.top = `${y}px`;
         m.append(Object.assign(document.createElement("span"), { textContent: p.label }));
         pins.append(m);
+        if (p.onTap) spots.push({ x, y, p });
       }
     }
     const zoomBy = (d, at) => {   // keeps the spot under your finger still
@@ -213,11 +214,12 @@
     };
     plus.addEventListener("click", () => zoomBy(1)); minus.addEventListener("click", () => zoomBy(-1));
     map.addEventListener("wheel", (e) => { e.preventDefault(); const r = map.getBoundingClientRect(); zoomBy(e.deltaY < 0 ? 1 : -1, { x: e.clientX - r.left, y: e.clientY - r.top }); }, { passive: false });
-    const ptrs = new Map(); let pinch = 0;
-    map.addEventListener("pointerdown", (e) => { if (e.target.closest(".zmap-ctl")) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { map.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } pinch = 0; });
+    const ptrs = new Map(); let pinch = 0, moved = 0, spots = [];
+    map.addEventListener("pointerdown", (e) => { if (e.target.closest(".zmap-ctl")) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; try { map.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } pinch = 0; });
     map.addEventListener("pointermove", (e) => {
       const o = ptrs.get(e.pointerId); if (!o) return;
       const n = { x: e.clientX, y: e.clientY };
+      moved += Math.abs(n.x - o.x) + Math.abs(n.y - o.y);
       if (ptrs.size === 1) {
         const c = px(center.lat, center.lon, z);
         center = unpx(c.x - (n.x - o.x), c.y - (n.y - o.y), z); render();
@@ -230,7 +232,15 @@
       }
       ptrs.set(e.pointerId, n);
     });
-    const up = (e) => { ptrs.delete(e.pointerId); pinch = 0; };
+    const up = (e) => {
+      const was = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); pinch = 0;
+      if (e.type === "pointerup" && was && moved < 8 && !e.target.closest(".zmap-ctl")) {   // a tap, not a drag: open the nearest tappable dot
+        const r = map.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+        let best = null, bd = 28;
+        for (const s of spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = s; } }
+        if (best) best.p.onTap();
+      }
+    };
     map.addEventListener("pointerup", up); map.addEventListener("pointercancel", up);
     render();
   }

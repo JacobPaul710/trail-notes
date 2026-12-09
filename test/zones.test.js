@@ -51,3 +51,10 @@ test("POI photos: reads the day a JPEG was taken", () => {
   assert.equal(P.dayKey({ y: 2026, m: 6, d: 1 }), "2026-06-01");
   assert.equal(P.exifDate(new ArrayBuffer(10)), null);
 });
+
+test("nearby scouts: private spots are rounder than public ones", () => {
+  require("../js/nearby.js");
+  const N = globalThis.TN.nearby;
+  assert.equal(N.round(45.5234, "public"), 45.52);
+  assert.equal(N.round(45.5234, "private"), 45.5);
+});

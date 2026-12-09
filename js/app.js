@@ -174,7 +174,7 @@
 
   function show(view) {
     state.view = view;
-    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager"]) $(`view-${v}`).hidden = v !== view;
+    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby"]) $(`view-${v}`).hidden = v !== view;
     window.scrollTo(0, 0);
   }
 
@@ -491,7 +491,7 @@
 
   // ---------- Trip plan (every scout) and Zone planner (managers) ----------
   const isManager = () => TN.zones.isManagerEmail(drive.account());
-  const planNames = { plan: "plan-body", manager: "manager-body" };
+  const planNames = { plan: "plan-body", manager: "manager-body", nearby: "nearby-body" };
   const planMsg = (view, text, btnText, onBtn) => {
     const box = $(planNames[view]);
     const p = el("p", "plan-msg", text);
@@ -565,6 +565,57 @@
   const firstWord = (p) => String(p.first || p.username || "Scout").trim().split(/\s+/)[0];
   const scoutName = (p) => `${p.first || ""} ${p.last || ""}`.trim() || p.username || "Scout";
 
+  /** Nearby scouts: choose public or private, and see where other scouts are. */
+  async function renderNearby() {
+    show("nearby"); planMsg("nearby", "Loading…");
+    if (!(await planReady("nearby"))) return;
+    try {
+      const N = TN.nearby, box = $("nearby-body");
+      const [{ listing, contact: myContact }, all] = await Promise.all([N.getMine(), TN.zones.listAll("nearby")]);
+      let pos = null;
+      try { pos = await getPos(); } catch (e) { /* location is optional */ }
+      if (listing && pos) N.moveMe(listing, pos).catch(() => {});
+      let vis = (listing && listing.visibility) || "private";
+      const [ln, nameIn] = field("Your name", "text", (listing && listing.name) || ""); nameIn.autocomplete = "name";
+      const [lc, contactIn] = field("Phone or email others can see", "text", myContact || "");
+      const seg = el("div", "seg"), pubB = el("button", "", "Public"), privB = el("button", "", "Private");
+      pubB.type = privB.type = "button";
+      const info = el("p", "plan-sub"), msg = el("p", "plan-sub");
+      const paint = () => {
+        pubB.classList.toggle("on", vis === "public"); privB.classList.toggle("on", vis === "private");
+        info.textContent = vis === "public" ? "Other scouts see your name and can tap it to get your contact info." : "Other scouts see \"Private scout\" in a rough spot. Your name and contact stay hidden.";
+        ln.hidden = lc.hidden = vis !== "public";
+      };
+      pubB.addEventListener("click", () => { vis = "public"; paint(); });
+      privB.addEventListener("click", () => { vis = "private"; paint(); });
+      seg.append(pubB, privB); paint();
+      const save = el("button", "btn-primary", "Save"); save.type = "button";
+      save.addEventListener("click", async () => {
+        msg.textContent = "";
+        if (vis === "public" && (!nameIn.value.trim() || !contactIn.value.trim())) { msg.textContent = "Enter your name and a phone or email to be public."; return; }
+        save.disabled = true;
+        try {
+          if (!pos) { try { pos = await getPos(); } catch (e) { /* ignore */ } }
+          await N.save({ name: nameIn.value.trim(), contact: contactIn.value.trim(), visibility: vis, pos });
+          notice("Saved", pos ? "You're on the map." : "Saved. Turn on location for this app to show on the map.", undefined, renderNearby);
+        } catch (e) { msg.textContent = e.message || "Couldn't save."; }
+        save.disabled = false;
+      });
+      const card = el("div", "plan-card center"); card.append(el("span", "small-label", "Show me as"), seg, info, ln, lc, save, msg);
+      const mc = el("div", "plan-card"); const mapBox = el("div", "zmap-box"); mc.append(el("h3", "", "MAP"), mapBox);
+      box.replaceChildren(el("h2", "", "Nearby scouts"), card, mc);
+      const others = await N.others(all);
+      const dots = others.map((d) => d.visibility === "public"
+        ? { lat: d.lat, lon: d.lon, kind: "pub", label: String(d.name || "Scout").trim().split(/\s+/)[0], onTap: async () => {
+            let c = ""; try { c = await N.contactOf(d.id); } catch (e) { /* hidden */ }
+            notice(d.name || "Scout", c ? `Contact: ${c}` : "No contact shared.");
+          } }
+        : { lat: d.lat, lon: d.lon, kind: "priv", label: "Private", onTap: () => notice("Private scout", "This scout's name and contact are hidden.") });
+      if (pos) dots.push({ lat: pos.latitude, lon: pos.longitude, kind: "me", label: "You" });
+      TN.zones.drawMap(mapBox, dots, []);
+    } catch (e) { planMsg("nearby", e.message || "Something went wrong.", "Try again", renderNearby); }
+  }
+
   async function renderManager() {
     show("manager");
     const mb = $("manager-back"); mb.querySelector("span").textContent = "Home"; delete mb.dataset.to;
@@ -634,7 +685,7 @@
     if (p.pt && !roads) kids.push(el("p", "plan-sub", "Road times weren't available, so these use rough straight-line estimates."));
     box.replaceChildren(...kids);
   }
-  function openView(name) { if (name === "plan") renderPlan(); else if (name === "manager") renderManager(); else if (name === "hall") { applyHallTheme(); show("hall"); renderHall(); } }
+  function openView(name) { if (name === "plan") renderPlan(); else if (name === "nearby") renderNearby(); else if (name === "manager") renderManager(); else if (name === "hall") { applyHallTheme(); show("hall"); renderHall(); } }
 
   /**
    * At sync: asks for the POI photos (from the camera roll), shrinks them, groups them by the day they were taken,
@@ -2906,9 +2957,11 @@
     });
     $("plan-btn").addEventListener("click", () => { setDrawer(false); renderPlan(); });
     $("zone-btn").addEventListener("click", () => { setDrawer(false); renderManager(); });
+    $("nearby-btn").addEventListener("click", () => { setDrawer(false); renderNearby(); });
+    $("nearby-back").addEventListener("click", () => show("areas"));
     $("plan-back").addEventListener("click", () => show("areas"));
     $("manager-back").addEventListener("click", () => { if ($("manager-back").dataset.to === "scout") renderManager(); else show("areas"); });
-    const showZoneBtn = () => { $("zone-btn").hidden = !isManager(); };
+    const showZoneBtn = () => { $("zone-btn").hidden = !isManager(); $("nearby-btn").hidden = isManager(); };
     document.addEventListener("tn-drawer-open", showZoneBtn);
     showZoneBtn();
     $("hall-open").addEventListener("click", () => { hall.inProfile = false; $("hall-back").querySelector("span").textContent = "Home"; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });

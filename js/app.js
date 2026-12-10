@@ -1059,6 +1059,8 @@
     if (!navigator.onLine) { if (!quiet) notice("Device is offline", "Sync when you have signal."); return; }
     if (!drive.tokenValid()) {
       if (quiet) return;               // never yank you out of the app on its own
+      if (drive.account() && !sessionStorage.getItem("tn-quiet-sync")) { sessionStorage.setItem("tn-quiet-sync", "1"); drive.signIn(false, true); return; }   // already known: renew quietly, no account page
+      sessionStorage.removeItem("tn-quiet-sync");
       drive.signIn(true);              // Google asks once, then sends you straight back and it syncs
       return;
     }
@@ -3643,11 +3645,13 @@
     const toHall = sessionStorage.getItem("tn-hall-return") === "1";
     if (toHall && back) { sessionStorage.removeItem("tn-hall-return"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); applyHallTheme(); show("hall"); renderHall(); }
     if (back === "signed-in") {
+      sessionStorage.removeItem("tn-quiet-sync");
       drive.fetchAccount().catch(() => {}).then(() => {
         if (!toHall) { const who = (drive.account() || "").replace(/^./, (c) => c.toUpperCase()); notice("Successfully signed in", who ? `Signed in to Google as ${who}` : "Signed in to Google."); }
         return renderSync();
       }).then(() => runSync(false));
     }
+    else if (back.startsWith("error:") && sessionStorage.getItem("tn-quiet-sync")) { sessionStorage.removeItem("tn-quiet-sync"); drive.signIn(true); }   // the quiet renewal didn't work: ask properly
     else if (back.startsWith("error:")) toast(`Google sign-in didn't work (${back.slice(6)}).`);
     else if (drive.tokenValid() && navigator.onLine) {   // already signed in: send what's waiting
       if (!drive.account()) drive.fetchAccount().then(() => renderSync());

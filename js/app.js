@@ -3618,7 +3618,12 @@
     if (rv && back) { sessionStorage.removeItem("tn-return-view"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); drive.fetchAccount().then(() => { showZoneBtn(); openView(rv); }); }
     const toHall = sessionStorage.getItem("tn-hall-return") === "1";
     if (toHall && back) { sessionStorage.removeItem("tn-hall-return"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); applyHallTheme(); show("hall"); renderHall(); }
-    if (back === "signed-in") { if (!toHall) toast("Signed in to Google."); drive.fetchAccount().then(() => renderSync()).then(() => runSync(false)); }
+    if (back === "signed-in") {
+      drive.fetchAccount().catch(() => {}).then(() => {
+        if (!toHall) { const who = (drive.account() || "").replace(/^./, (c) => c.toUpperCase()); notice("Successfully signed in", who ? `Signed in to Google as ${who}` : "Signed in to Google."); }
+        return renderSync();
+      }).then(() => runSync(false));
+    }
     else if (back.startsWith("error:")) toast(`Google sign-in didn't work (${back.slice(6)}).`);
     else if (drive.tokenValid() && navigator.onLine) {   // already signed in: send what's waiting
       if (!drive.account()) drive.fetchAccount().then(() => renderSync());

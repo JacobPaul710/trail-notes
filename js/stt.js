@@ -59,6 +59,13 @@
     else j.resolve(value);
   }
 
+  /** Forget the downloaded speech model (the copy kept on this phone). The recordings stay. */
+  async function remove() {
+    reset();
+    try { localStorage.removeItem(READY_KEY); } catch (e) { /* ignore */ }
+    try { for (const k of await caches.keys()) if (/transformers|onnx|whisper|model/i.test(k)) await caches.delete(k); } catch (e) { /* ignore */ }
+  }
+
   function reset() {
     if (worker) worker.terminate();
     worker = null;
@@ -106,6 +113,7 @@
 
   const real = {
     isReady,
+    remove,
     checkBundled,
     /** Files that finished stay saved, so trying again carries on instead of starting over. */
     async download(onProgress) {

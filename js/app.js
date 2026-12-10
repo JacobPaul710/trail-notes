@@ -3152,9 +3152,19 @@
   function renderModelStatus() {
     const ready = stt.isReady();
     const note = $("model-status");
-    note.textContent = ready ? (state.bundled ? "Installed with the app. Works offline." : "Downloaded for offline use") : "Not downloaded yet. About 80 MB, once, with signal. After that it works offline.";
+    note.textContent = ready ? (state.bundled ? "Whisper Base (English). Installed with the app. Runs on this phone, works offline." : "Whisper Base (English). Downloaded to this phone, works offline.") : "Whisper Base (English). Not downloaded yet: about 80 MB, once, with signal. After that it works offline.";
     note.classList.toggle("ready", ready);
     $("model-btn").hidden = ready;
+    $("model-del").hidden = !ready || !!state.bundled || !stt.remove;
+  }
+
+  function deleteModel() {
+    const cancel = el("button", "btn-ghost slim", "Cancel"); cancel.type = "button"; cancel.addEventListener("click", closeSheet);
+    notice("Delete speech data?", "This removes the speech model from this phone. Your recordings and answers stay. You'll need signal to download it again.", cancel, async () => {
+      await stt.remove();
+      renderModelStatus();
+      toast("Speech data deleted.");
+    });
   }
 
   async function downloadModel() {
@@ -3212,6 +3222,7 @@
       $("theme-btn").setAttribute("aria-expanded", String(!menu.hidden));
     });
     $("model-btn").addEventListener("click", downloadModel);
+    $("model-del").addEventListener("click", deleteModel);
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       if (!$("marker-wrap").hidden) hideMarker();

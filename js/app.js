@@ -661,9 +661,9 @@
       const box = $("plan-body");
       const [lf, first] = field("First name", "text", ""); first.autocomplete = "given-name";
       const [ll, last] = field("Last name", "text", ""); last.autocomplete = "family-name";
-      const [lz, zip] = field("Where you start (ZIP code)", "text", ""); zip.maxLength = 5; zip.inputMode = "numeric";
-      const [ld, dy] = field("Days you can work", "number", "");
-      const [lh, hr] = field("How far you'll drive from there (hours, one way)", "number", "");
+      const [lz, zip] = field("Starting location (ZIP code)", "text", ""); zip.maxLength = 5; zip.inputMode = "numeric";
+      const [ld, dy] = field("Total number of days available", "number", "");
+      const [lh, hr] = field("Number of travel hours available to reach destination (hours one way)", "number", "");
       const msg = el("p", "plan-sub");
       const save = el("button", "btn-primary", "Save my plan"); save.type = "button";
       save.addEventListener("click", async () => {

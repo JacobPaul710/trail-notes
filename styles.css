@@ -685,3 +685,8 @@ select.vehicle-warn { border: 2px solid var(--zone-c); background: color-mix(in 
 .hall-rank-cat { font-size: 13px; }
 .hall-rank-val { font-size: 16px; color: var(--rank); text-align: right; }
 .hall-rank-of { font-size: 11px; opacity: .85; text-align: right; }
+
+#view-poi input[type="text"] { width: 100%; }
+#view-poi .confirm-row { margin-top: 14px; }
+#view-poi .confirm-row .btn-primary, #view-poi .confirm-row .btn-ghost { flex: 1; }
+#view-poi .confirm-row .btn-primary, #view-poi .confirm-row .btn-ghost { min-height: 52px; }

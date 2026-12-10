@@ -2938,20 +2938,36 @@
     const name = el("input"); name.type = "text"; name.id = "otp-name"; name.autocomplete = "off"; nameLab.htmlFor = "otp-name";
     const descLab = el("label", "small-label", "Brief description");
     const desc = el("textarea"); desc.rows = 4; desc.id = "otp-desc"; descLab.htmlFor = "otp-desc";
+    const coLab = el("label", "small-label", "Coordinates (optional)");
+    const co = el("input"); co.type = "text"; co.id = "otp-coords"; co.autocomplete = "off"; co.placeholder = "e.g. 44.0582, -121.3153"; co.inputMode = "text"; coLab.htmlFor = "otp-coords";
+    const here = el("button", "btn-ghost slim", "Use my current location"); here.type = "button";
+    const coMsg = el("span", "paste-status"); coMsg.setAttribute("aria-live", "polite");
+    here.addEventListener("click", () => {
+      if (!navigator.geolocation) { coMsg.textContent = "This phone can't share its location here. Paste the coordinates instead."; return; }
+      coMsg.textContent = "Finding you…"; here.disabled = true;
+      navigator.geolocation.getCurrentPosition((p) => { co.value = `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`; coMsg.textContent = ""; here.disabled = false; },
+        () => { coMsg.textContent = "Couldn't get your location. Allow location for Trail Notes, or paste the coordinates."; here.disabled = false; },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+    });
     const save = el("button", "btn-primary", "Save");
     save.type = "button";
     save.disabled = true;
+    const cancel = el("button", "btn-ghost", "Cancel");
+    cancel.type = "button";
+    const parseCo = (t) => { const m = String(t).match(/(-?\d+(?:\.\d+)?)\s*[°,;\s]\s*(-?\d+(?:\.\d+)?)/); if (!m) return null; const la = Number(m[1]), lo = Number(m[2]); return Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? { lat: la, lon: lo } : null; };
     const ready = () => { save.disabled = !sel.value || !name.value.trim() || !desc.value.trim(); };
     sel.addEventListener("change", ready);
     name.addEventListener("input", ready);
     desc.addEventListener("input", ready);
     const home = () => { show("areas"); setDrawer(true); };   // OK returns to the menu, where you started
+    cancel.addEventListener("click", home);
     save.addEventListener("click", async () => {
+      if (co.value.trim() && !parseCo(co.value)) { notice("Not saved", "Those coordinates don't look right. Use latitude, longitude like 44.0582, -121.3153."); return; }
       if (desc.value.trim().split(/\s+/).filter(Boolean).length < 3) { notice("Not saved", "3 word minimum required for POI description."); return; }
       save.disabled = true;
       try {
         const list = (await db.get("kv", "offpois")) || [];
-        list.push({ id: `${Date.now()}`, type: sel.value, name: name.value.trim(), desc: desc.value.trim(), at: Date.now() });
+        list.push({ id: `${Date.now()}`, type: sel.value, name: name.value.trim(), desc: desc.value.trim(), ...(co.value.trim() ? { coords: parseCo(co.value) } : {}), at: Date.now() });
         await db.put("kv", list, "offpois");
       } catch (e) {
         TN.errlog.add("offtrail-poi", e);
@@ -2960,7 +2976,9 @@
       }
       notice("POI created", "POI successfully created and saved locally. Grab some photos.", null, home);
     });
-    body.append(h, typeLab, sel, nameLab, name, descLab, desc, save);
+    const row = el("div", "confirm-row");
+    row.append(cancel, save);
+    body.append(h, typeLab, sel, nameLab, name, descLab, desc, coLab, co, here, coMsg, row);
     setDrawer(false);
     show("poi");
   }

@@ -3562,10 +3562,10 @@
     });
     $("unseed-btn").addEventListener("click", async () => {
       setDrawer(false);
-      if (!confirm("Remove the demo data?")) return;
+      if (!confirm("Delete the seed data?")) return;
       await TN.seed.remove(db, state);
       await renderAreas();
-      toast("Demo data removed.");
+      toast("Seed data deleted.");
     });
     $("plan-btn").addEventListener("click", () => { setDrawer(false); renderPlan(); });
     $("zone-btn").addEventListener("click", () => { setDrawer(false); renderManager(); });

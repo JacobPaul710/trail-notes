@@ -3219,7 +3219,7 @@
   function renderModelStatus() {
     const ready = stt.isReady();
     const note = $("model-status");
-    note.textContent = ready ? "Downloaded locally for offline use" : "Not downloaded yet: about 80 MB, once, with signal. After that it works offline.";
+    note.textContent = ready ? "Downloaded locally for offline use." : "Not downloaded yet: about 80 MB, once, with signal. After that it works offline.";
     note.classList.toggle("ready", ready);
     $("model-btn").hidden = ready;
   }

@@ -350,7 +350,7 @@
       btn.disabled = !on;
     } else {
       dot.className = "link-dot ok";
-      $("sync-sub").textContent = last ? `Trail data last synced · ${dayClock(last)}` : "Nothing to sync yet";
+      $("sync-sub").textContent = last ? `Trail data last synced\n${dayClock(last)}` : "Nothing to sync yet";
       btn.textContent = "Sync";
       btn.disabled = !on;
     }

@@ -753,3 +753,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 #drawer-signin, #home-link-btn { width: 100%; }
 #new-area small { font-weight: 400; font-size: 13px; opacity: .8; }
 .sync-head[hidden] { display: none; }
+
+#drawer-google { text-align: left; }
+.admin-pick { display: grid; gap: 10px; }
+.sync-head .drawer-label { margin: 0; }

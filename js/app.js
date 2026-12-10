@@ -3574,18 +3574,16 @@
     });
     document.addEventListener("tn-drawer-open", refreshUpdateBtn);
     refreshUpdateBtn();
-    $("seed-btn").addEventListener("click", async () => {
+    $("admin-btn").addEventListener("click", () => {
       setDrawer(false);
-      if (prompt("Password") !== "admin") return;
-      toast(await TN.seed.seed(db, state));
-      await renderAreas();
-    });
-    $("unseed-btn").addEventListener("click", async () => {
-      setDrawer(false);
-      if (!confirm("Delete the seed data?")) return;
-      await TN.seed.remove(db, state);
-      await renderAreas();
-      toast("Seed data deleted.");
+      if (prompt("Password") !== "JPS") return;
+      const body = el("div", "admin-pick");
+      const mk = (label, fn) => { const b = el("button", "drawer-btn center", label); b.type = "button"; b.addEventListener("click", async () => { closeSheet(); await fn(); }); return b; };
+      body.append(
+        mk("Seed data", async () => { toast(await TN.seed.seed(db, state)); await renderAreas(); }),
+        mk("Delete seed data", async () => { if (!confirm("Delete the seed data?")) return; await TN.seed.remove(db, state); await renderAreas(); toast("Seed data deleted."); })
+      );
+      openSheet("Admin", body, { center: true });
     });
     $("plan-btn").addEventListener("click", () => { setDrawer(false); renderPlan(); });
     $("zone-btn").addEventListener("click", () => { setDrawer(false); renderManager(); });

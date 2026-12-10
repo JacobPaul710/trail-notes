@@ -74,22 +74,27 @@
     if (!from || !(zones || []).length) return null;
     const key = `tn-road-${from.lat.toFixed(3)},${from.lon.toFixed(3)}-${zones.map((z) => z.name).join("|")}`;
     try { const c = JSON.parse(localStorage.getItem(key) || "null"); if (c) return c; } catch (e) { /* ignore */ }
-    try {
-      const coords = [from, ...zones.map((z) => z.pt)].map((p) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`).join(";");
-      const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 12000);
-      const res = await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=duration,distance`, { signal: ctl.signal });
-      clearTimeout(timer);
-      if (!res.ok) return null;
-      const j = await res.json();
-      if (j.code !== "Ok" || !j.durations || !j.distances) return null;
-      const out = zones.map((z, i) => {
-        const sec = j.durations[0][i + 1], m = j.distances[0][i + 1];
-        return sec == null || m == null ? null : { miles: Math.round(m / 1609.34), hours: Math.round((sec / 3600) * 10) / 10 };
-      });
-      if (out.some((o) => !o)) return null;
-      try { localStorage.setItem(key, JSON.stringify(out)); } catch (e) { /* ignore */ }
-      return out;
-    } catch (e) { return null; }
+    const coords = [from, ...zones.map((z) => z.pt)].map((p) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`).join(";");
+    // The public road server is busy sometimes, so try up to three times before giving up.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, 1500 * attempt));
+      try {
+        const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 12000);
+        const res = await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=duration,distance`, { signal: ctl.signal });
+        clearTimeout(timer);
+        if (!res.ok) continue;
+        const j = await res.json();
+        if (j.code !== "Ok" || !j.durations || !j.distances) continue;
+        const out = zones.map((z, i) => {
+          const sec = j.durations[0][i + 1], m = j.distances[0][i + 1];
+          return sec == null || m == null ? null : { miles: Math.round(m / 1609.34), hours: Math.round((sec / 3600) * 10) / 10 };
+        });
+        if (out.some((o) => !o)) continue;
+        try { localStorage.setItem(key, JSON.stringify(out)); } catch (e) { /* ignore */ }
+        return out;
+      } catch (e) { /* try again */ }
+    }
+    return null;
   }
 
   async function geocode(zip) {

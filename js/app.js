@@ -719,7 +719,11 @@
     });
     card.append(row); if (fits.length) card.append(assignBtn);
     const kids = [card];
-    if (p.pt && !roads) kids.push(el("p", "plan-sub", "Road times weren't available, so these use rough straight-line estimates."));
+    if (p.pt && !roads) {
+      const retry = el("button", "btn-ghost slim", "Try road times again"); retry.type = "button";
+      retry.addEventListener("click", () => renderScoutAssign(p));
+      kids.push(el("p", "plan-sub", "Road times weren't available, so these use rough straight-line estimates."), retry);
+    }
     box.replaceChildren(...kids);
   }
   function openView(name) { if (name === "plan") renderPlan(); else if (name === "nearby") renderNearby(); else if (name === "manager") renderManager(); else if (name === "hall") { applyHallTheme(); show("hall"); renderHall(); } }

@@ -1,6 +1,6 @@
 {
   "name": "trail-notes",
-  "version": "0.64.1",
+  "version": "0.64.2",
   "private": true,
   "description": "Trail Notes: offline field notes for trail mapping (Project 3).",
   "scripts": {

@@ -330,7 +330,7 @@
     if (!$("sync-dot").classList.contains("link-dot")) $("sync-dot").replaceWith(Object.assign(el("span", "link-dot"), { id: "sync-dot" }));
     const dot = $("sync-dot");
     const title = $("sync-title");
-    title.textContent = waiting ? `${plural(waiting, "trail", "trails")} not synced` : "All trails synced";
+    title.textContent = !drive.linked() ? "No Google account found" : waiting ? `${plural(waiting, "trail", "trails")} not synced` : "All trails synced";
     if (!drive.linked()) {
       dot.className = "link-dot idle";
       $("sync-sub").textContent = "";

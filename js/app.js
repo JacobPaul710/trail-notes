@@ -1039,6 +1039,7 @@
     $("check-status").textContent = "";
     $("area-desc").value = a.desc || "";
     if (state.descButton) state.descButton();
+    state.vehicleUnlocked = false;
     renderVehicle(a);
     await loadWaiting();
     renderArea();
@@ -1447,7 +1448,7 @@
     const sel = $("area-vehicle");
     const list = a.vehicleOptions && a.vehicleOptions.length ? a.vehicleOptions : VEHICLES;
     sel.textContent = "";
-    const blank = el("option", "", "Not chosen (High Clearance 4x4)");
+    const blank = el("option", "", "Select a vehicle");
     blank.value = "";
     sel.append(blank);
     for (const v of [...list, ...(a.vehicle && !list.includes(a.vehicle) ? [a.vehicle] : [])]) {
@@ -1456,6 +1457,23 @@
       sel.append(o);
     }
     sel.value = a.vehicle || "";
+    // Not chosen yet: a warning color. Chosen: neutral and locked, with a Change button so it can't be bumped by accident.
+    const lock = !!a.vehicle && !state.vehicleUnlocked;
+    sel.disabled = lock;
+    sel.classList.toggle("vehicle-warn", !a.vehicle);
+    const panel = $("vehicle-panel");
+    panel.classList.toggle("vehicle-warn-panel", !a.vehicle);
+    let hint = $("vehicle-hint");
+    if (!hint) { hint = el("p", "vehicle-hint"); hint.id = "vehicle-hint"; panel.append(hint); }
+    hint.textContent = a.vehicle ? "" : "Choose the vehicle used in this area.";
+    hint.hidden = !!a.vehicle;
+    let chg = $("vehicle-change");
+    if (!chg) {
+      chg = el("button", "btn-ghost slim", "Change vehicle"); chg.type = "button"; chg.id = "vehicle-change";
+      chg.addEventListener("click", () => { state.vehicleUnlocked = true; renderVehicle(state.area); $("area-vehicle").focus(); });
+      panel.append(chg);
+    }
+    chg.hidden = !lock;
     if (!a.vehicleOptions && a.sheetLink && a.sheetTab && drive.linked() && navigator.onLine) {
       const sheet = parse.sheetFromLink(a.sheetLink);
       if (sheet) drive.vehicleOptions(sheet.id, a.sheetTab).then(async (opts) => {
@@ -3242,7 +3260,9 @@
     $("area-vehicle").addEventListener("change", async () => {
       if (!state.area) return;
       state.area.vehicle = $("area-vehicle").value;
+      state.vehicleUnlocked = false;
       await saveAreas();
+      renderVehicle(state.area);
       for (const c of state.cards.values()) if (c.finishedAt || c.updatedAt) { c.updatedAt = Date.now(); await db.put("areacards", c); }   // so the trails sync again with the new vehicle
       renderSync().catch(() => {});
     });

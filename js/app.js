@@ -1410,7 +1410,7 @@
   // ---------- Home: your sheet's areas (link once, tap one to add it) ----------
 
   const clock = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const dayClock = (t) => (new Date(t).toDateString() === new Date().toDateString() ? clock(t) : `${new Date(t).toLocaleDateString([], { month: "short", day: "numeric" })}, ${clock(t)}`);
+  const dayClock = (t) => (new Date(t).toDateString() === new Date().toDateString() ? clock(t) : `${usDate(t)}, ${clock(t)}`);
 
   function renderSheetPanel() {
     const linked = !!state.sheetLink;

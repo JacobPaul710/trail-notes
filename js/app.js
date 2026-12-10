@@ -1488,7 +1488,11 @@
     delete card.abandonReason;
     card.finishedAt = Date.now();
     await saveCard();
-    await leaveToList();
+    // Today's count restarts each morning (the phone's own calendar day).
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    let today = 0;
+    for (const c of await db.all("areacards")) if (c.status === "done" && c.finishedAt >= midnight.getTime()) today++;
+    notice("Trail completed", `Daily total: ${today} ${today === 1 ? "trail" : "trails"}`, null, leaveToList);
   }
 
   function abandonTrail() {

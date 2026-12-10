@@ -50,7 +50,9 @@
     return d;
   }
 
-  function toast(msg) {
+  // Anything you need to read stays up until you tap OK. Only tiny confirmations (transient = true) fade by themselves.
+  function toast(msg, transient) {
+    if (!transient) { notice("Trail Notes", msg); return; }
     const t = $("toast");
     t.textContent = msg;
     t.hidden = false;
@@ -1260,7 +1262,7 @@
       // Some phones block reading the clipboard from a button. Long-press Paste always works.
       $("paste-more").open = true;
       $("paste").focus();
-      toast("Long-press the box and tap Paste.");
+      toast("Long-press the box and tap Paste.", true);
       return;
     }
     $("paste").value = text;
@@ -2565,7 +2567,7 @@
       renderCard();
       await loadWaiting();
       await renderRecordings();
-      toast("Message deleted");
+      toast("Message deleted", true);
       askForPath();
     });
     row.append(del, ok);
@@ -2846,7 +2848,7 @@
     btn.dataset.armed = "1";
     btn.setAttribute("aria-label", "Tap again to delete");
     btn.style.background = "color-mix(in srgb, var(--red) 25%, transparent)";
-    toast("Tap again to delete");
+    toast("Tap again to delete", true);
     setTimeout(() => {
       delete btn.dataset.armed;
       btn.style.background = "";
@@ -3006,7 +3008,7 @@
       closeSheet();
       renderPois();
       renderCard();
-      toast(types.length > 1 ? `${types.length} POIs added` : "POI added");
+      toast(types.length > 1 ? `${types.length} POIs added` : "POI added", true);
     });
     body.append(bubbles, noteBox, save);
     openSheet("Add POIs", body);
@@ -3217,19 +3219,9 @@
   function renderModelStatus() {
     const ready = stt.isReady();
     const note = $("model-status");
-    note.textContent = ready ? (state.bundled ? "Whisper Base (English). Installed with the app. Runs on this phone, works offline." : "Whisper Base (English). Downloaded to this phone, works offline.") : "Whisper Base (English). Not downloaded yet: about 80 MB, once, with signal. After that it works offline.";
+    note.textContent = ready ? "Downloaded locally for offline use" : "Not downloaded yet: about 80 MB, once, with signal. After that it works offline.";
     note.classList.toggle("ready", ready);
     $("model-btn").hidden = ready;
-    $("model-del").hidden = !ready || !!state.bundled || !stt.remove;
-  }
-
-  function deleteModel() {
-    const cancel = el("button", "btn-ghost slim", "Cancel"); cancel.type = "button"; cancel.addEventListener("click", closeSheet);
-    notice("Delete speech data?", "This removes the speech model from this phone. Your recordings and answers stay. You'll need signal to download it again.", cancel, async () => {
-      await stt.remove();
-      renderModelStatus();
-      toast("Speech data deleted.");
-    });
   }
 
   async function downloadModel() {
@@ -3240,7 +3232,7 @@
       await stt.download((p) => {
         if (p.phase === "download" && p.total) $("model-status").textContent = `Downloading: ${Math.round((p.loaded / p.total) * 100)}%`;
       });
-      toast("Speech model ready. It works offline now.");
+      notice("Speech model ready", "The speech model is downloaded. It works offline now.");
     } catch (e) {
       toast(e.message);
     } finally {
@@ -3287,7 +3279,6 @@
       $("theme-btn").setAttribute("aria-expanded", String(!menu.hidden));
     });
     $("model-btn").addEventListener("click", downloadModel);
-    $("model-del").addEventListener("click", deleteModel);
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       if (!$("marker-wrap").hidden) hideMarker();
@@ -3381,7 +3372,7 @@
       state.area.desc = $("area-desc").value.trim();
       await saveAreas();
       descButton();
-      toast("Area description saved");
+      toast("Area description saved", true);
     };
     $("area-desc").addEventListener("input", descButton);
     $("area-desc-save").addEventListener("click", state.saveDesc);
@@ -3449,7 +3440,7 @@
       delete state.current.status; delete state.current.abandonReason; delete state.current.outcome;
       await saveCard();
       renderCard();
-      toast("Trail reopened");
+      toast("Trail reopened", true);
     });
     window.addEventListener("online", () => { renderNet(); renderSync().then(() => state.syncWaiting && runSync(true)); });
     window.addEventListener("offline", () => { renderNet(); renderSync(); });
@@ -3521,7 +3512,7 @@
         const label = (v) => v.join(".");
         if (verNewer(theirs, mine)) {
           if (rec || !$("sheet-wrap").hidden) { toast(`Version ${label(theirs)} is available. Finish what you're doing, then check again.`); return; }
-          toast("Updating…");
+          toast("Updating…", true);
           try { localStorage.setItem("tn-updating", label(theirs)); } catch (e) { /* ignore */ }
           await fetchNewVersion();
         } else if (verNewer(mine, theirs)) toast(`This copy (${label(mine)}) is newer than the published version (${label(theirs)}).`);

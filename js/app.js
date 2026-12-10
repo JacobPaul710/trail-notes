@@ -2834,9 +2834,10 @@
     const save = el("button", "btn-primary", "Save");
     save.type = "button";
     save.disabled = true;
-    const ready = () => { save.disabled = !sel.value || !name.value.trim(); };
+    const ready = () => { save.disabled = !sel.value || !name.value.trim() || desc.value.trim().split(/\s+/).filter(Boolean).length < 3; };
     sel.addEventListener("change", ready);
     name.addEventListener("input", ready);
+    desc.addEventListener("input", ready);
     const home = () => { show("areas"); setDrawer(true); };   // OK returns to the menu, where you started
     save.addEventListener("click", async () => {
       save.disabled = true;

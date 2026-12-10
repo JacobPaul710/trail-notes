@@ -3541,7 +3541,7 @@
       if (rec || !$("sheet-wrap").hidden) { toast("Finish what you're doing, then tap Update now."); return; }
       verBusy = true;
       try {
-        toast("Updating…");
+        toast("Updating…", true);
         try { localStorage.setItem("tn-updating", latestSeen); } catch (e) { /* ignore */ }
         await fetchNewVersion();
       } finally { verBusy = false; }

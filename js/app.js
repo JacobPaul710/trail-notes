@@ -284,11 +284,11 @@
     const dot = $("sync-dot");
     $("sync-title").textContent = "Google Drive";
     const email = $("sync-email");
-    email.textContent = drive.linked() ? who || "" : "";
+    email.textContent = drive.linked() ? (who || "").replace(/^./, (c) => c.toUpperCase()) : "";
     email.hidden = !email.textContent;
     if (!drive.linked()) {
       dot.className = "link-dot idle";
-      $("sync-sub").textContent = waiting ? `Unlinked · ${plural(waiting, "trail", "trails")} not backed up yet` : "Unlinked · sign in to back up your trails";
+      $("sync-sub").textContent = waiting ? `${plural(waiting, "trail", "trails")} not backed up yet` : "Sign in to back up your trails";
       btn.textContent = "Sign in to sync";
       btn.disabled = !on;
     } else if (state.syncError) {
@@ -298,12 +298,12 @@
       btn.disabled = !on;
     } else if (waiting) {
       dot.className = "link-dot idle";
-      $("sync-sub").textContent = `Linked · ${plural(waiting, "trail", "trails")} waiting to sync${on ? "" : " (they'll send when you have signal)"}`;
+      $("sync-sub").textContent = `${plural(waiting, "trail", "trails")} waiting to sync${on ? "" : " (they'll send when you have signal)"}`;
       btn.textContent = "Sync";
       btn.disabled = !on;
     } else {
       dot.className = "link-dot ok";
-      $("sync-sub").textContent = last ? `Linked · synced ${dayClock(last)}` : "Linked · nothing to sync yet";
+      $("sync-sub").textContent = last ? `Trail data synced · ${dayClock(last)}` : "Nothing to sync yet";
       btn.textContent = "Sync";
       btn.disabled = !on;
     }
@@ -1349,8 +1349,8 @@
     dot.className = `link-dot ${state.sheetError ? "bad" : state.sheetCheckedAt ? "ok" : "idle"}`;
     $("sheet-state").textContent = "Trail List";
     $("sheet-checked").textContent = state.sheetError
-      ? `Linked, but it can't be read. ${state.sheetError}`
-      : state.sheetCheckedAt ? `Linked · checked ${dayClock(state.sheetCheckedAt)}${navigator.onLine ? "" : " · offline now"}` : "Linked · not checked yet";
+      ? `Can't be read. ${state.sheetError}`
+      : state.sheetCheckedAt ? `Checked ${dayClock(state.sheetCheckedAt)}${navigator.onLine ? "" : " · offline now"}` : "Not checked yet";
     const rb = $("sheet-refresh");
     if (rb.textContent !== "Checking…") { rb.disabled = !navigator.onLine; rb.textContent = navigator.onLine ? "Refresh" : "Offline"; }
   }

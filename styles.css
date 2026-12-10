@@ -730,3 +730,5 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 #home-link-btn { width: 100%; margin-top: 10px; }
 
 #sync-sub { white-space: pre-line; }
+
+#sync-sub:empty { display: none; }

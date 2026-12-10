@@ -335,7 +335,7 @@
     email.hidden = !email.textContent;
     if (!drive.linked()) {
       dot.className = "link-dot idle";
-      $("sync-sub").textContent = waiting ? `${plural(waiting, "trail", "trails")} not backed up yet` : "Sign in to back up your trails";
+      $("sync-sub").textContent = waiting ? `${plural(waiting, "trail", "trails")} not backed up yet` : "";
       btn.textContent = "Sign in to sync";
       btn.disabled = !on;
     } else if (state.syncError) {

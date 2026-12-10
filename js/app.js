@@ -1503,7 +1503,7 @@
       say(e.message, "warn");
     } finally {
       btn.disabled = false;
-      btn.textContent = "Link the sheet";
+      btn.textContent = "Link sheet";
     }
   }
 

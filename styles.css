@@ -690,3 +690,7 @@ select.vehicle-warn { border: 2px solid var(--zone-c); background: color-mix(in 
 #view-poi .confirm-row { margin-top: 14px; }
 #view-poi .confirm-row .btn-primary, #view-poi .confirm-row .btn-ghost { flex: 1; }
 #view-poi .confirm-row .btn-primary, #view-poi .confirm-row .btn-ghost { min-height: 52px; }
+
+.zone-row { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.zone-scout { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.zone-scout strong.near { color: #f2c94c; }

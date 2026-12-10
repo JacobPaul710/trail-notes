@@ -733,15 +733,41 @@
       // zones, with their active scouts
       const zc = el("div", "plan-card"); zc.append(el("h3", "", `ZONES [${Z.ZONES.length}]`));
       for (const z of Z.ZONES) {
-        const row = el("div", "plan-row stack"); const nm = el("strong", "", z.name.toUpperCase()); nm.style.color = z.color; row.append(nm);
+        const row = el("button", "plan-row stack zone-row"); row.type = "button"; const nm = el("strong", "", z.name.toUpperCase()); nm.style.color = z.color; row.append(nm);
         const active = plans.filter((p) => p.assignedZone === z.name).map(scoutName);
         row.append(el("small", "", active.length ? `ACTIVE SCOUTS: ${active.join(", ")}` : "ACTIVE SCOUTS: NONE"));
+        row.addEventListener("click", () => renderZoneDetail(z, plans));
         zc.append(row);
       }
-      const h = el("h2", "", "ZONE CONTROL "); h.append(el("span", "beta-tag", "BETA"));
+      const h = el("h2", "", "ZONE CONTROL");
       box.replaceChildren(h, sc, mc, zc);
       Z.drawMap(mapBox, dots, Z.ZONES);
     } catch (e) { planMsg("manager", e.message || "Something went wrong.", "Try again", renderManager); }
+  }
+  /** One zone: every scout in it, how far apart they are, and when each was last seen there. Names turn yellow within 100 miles of another scout. */
+  window.TN = window.TN || {}; TN.zoneDetail = (z, plans) => renderZoneDetail(z, plans);
+  function renderZoneDetail(z, plans) {
+    const Z = TN.zones, box = $("manager-body");
+    const topBack = $("manager-back"); topBack.querySelector("span").textContent = "Back"; topBack.dataset.to = "scout";
+    const inside = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [yi, xi] = poly[i], [yj, xj] = poly[j]; if ((yi > pt.lat) !== (yj > pt.lat) && pt.lon < ((xj - xi) * (pt.lat - yi)) / (yj - yi) + xi) c = !c; } return c; };
+    const loc = (p) => (p.lastLat != null && p.lastLon != null ? { lat: p.lastLat, lon: p.lastLon } : null);
+    const here = plans.filter((p) => p.assignedZone === z.name || (loc(p) && inside(loc(p), z.poly)));
+    const date = (ms) => { if (!ms) return "never"; const d = new Date(Number(ms)); const t = (n) => String(n).padStart(2, "0"); return `${t(d.getMonth() + 1)}-${t(d.getDate())}-${d.getFullYear()}`; };
+    const dist = new Map();
+    for (const a of here) for (const b of here) if (a !== b && loc(a) && loc(b)) dist.set(a.id + "|" + b.id, Z.miles(loc(a), loc(b)));
+    const near = (p) => here.some((o) => o !== p && dist.get(p.id + "|" + o.id) <= 100);
+    const head = el("h2", "", z.name.toUpperCase()); head.style.color = z.color;
+    const sc = el("div", "plan-card"); sc.append(el("h3", "", `SCOUTS IN THIS ZONE [${here.length}]`));
+    if (!here.length) sc.append(el("p", "plan-sub", "No scouts in this zone."));
+    for (const p of here) {
+      const row = el("div", "plan-row stack");
+      const top = el("div", "zone-scout"); const nm = el("strong", "", scoutName(p).toUpperCase()); if (near(p)) nm.classList.add("near");
+      top.append(nm, el("small", "", `LAST SEEN ${date(p.lastSeen).toUpperCase()}`)); row.append(top);
+      for (const o of here) { const d = dist.get(p.id + "|" + o.id); if (o !== p && d != null) row.append(el("small", "", `${scoutName(o).toUpperCase()}: ${Math.round(d)} MI`)); }
+      sc.append(row);
+    }
+    box.replaceChildren(head, sc);
+    window.scrollTo(0, 0);
   }
   /** One scout's trip data and the zones that suit them, with checkboxes and Assign. */
   async function renderScoutAssign(p) {

@@ -329,13 +329,11 @@
     const who = drive.account();
     if (!$("sync-dot").classList.contains("link-dot")) $("sync-dot").replaceWith(Object.assign(el("span", "link-dot"), { id: "sync-dot" }));
     const dot = $("sync-dot");
-    $("sync-title").textContent = "Google Drive";
-    const email = $("sync-email");
-    email.textContent = drive.linked() ? (who || "").replace(/^./, (c) => c.toUpperCase()) : "";
-    email.hidden = !email.textContent;
+    const title = $("sync-title");
+    title.textContent = waiting ? `${plural(waiting, "trail", "trails")} not synced` : "All trails synced";
     if (!drive.linked()) {
       dot.className = "link-dot idle";
-      $("sync-sub").textContent = waiting ? `${plural(waiting, "trail", "trails")} not backed up yet` : "";
+      $("sync-sub").textContent = "";
       btn.textContent = "Sign in";
       btn.disabled = !on;
     } else if (state.syncError) {
@@ -345,15 +343,17 @@
       btn.disabled = !on;
     } else if (waiting) {
       dot.className = "link-dot idle";
-      $("sync-sub").textContent = `${plural(waiting, "trail", "trails")} waiting to sync${on ? "" : " (they'll send when you have signal)"}`;
+      $("sync-sub").textContent = on ? "" : "They'll send when you have signal";
       btn.textContent = "Sync";
       btn.disabled = !on;
     } else {
       dot.className = "link-dot ok";
-      $("sync-sub").textContent = last ? `Trail data last synced\n${dayClock(last)}` : "Nothing to sync yet";
+      $("sync-sub").textContent = last ? `Trail data last synced\n${dayClock(last)}` : "";
       btn.textContent = "Sync";
       btn.disabled = !on;
     }
+    const dd = $("drawer-dot");
+    if (dd) dd.className = `link-dot ${!drive.linked() ? "idle" : state.syncError ? "bad" : "ok"}`;
     const view = $("sync-view"), vurl = drive.linked() ? drive.folderUrl() : "";
     view.hidden = !vurl;
     if (vurl) view.href = vurl;

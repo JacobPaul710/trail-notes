@@ -732,3 +732,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 #sync-sub { white-space: pre-line; }
 
 #sync-sub:empty { display: none; }
+
+/* Menu: Google Drive and Trail List cards carry their light and icon */
+.drawer-head { display: flex; align-items: center; gap: 10px; }
+.drawer-head .svc-icon { width: 22px; height: 22px; }
+.drawer-head .drawer-label { margin: 0; }
+.drawer-trail-list .panel { box-shadow: none; padding: 0; background: transparent; border: 0; }
+.drawer-trail-list input { width: 100%; }
+.drawer-trail-list .panel-row, .drawer-trail-list .sheet-head { gap: 10px; }
+#sync-title { font-size: 16px; }
+.drawer-trail-list #home-link-btn, .drawer-trail-list #home-new-sheet { width: 100%; }

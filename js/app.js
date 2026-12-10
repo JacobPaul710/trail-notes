@@ -523,7 +523,7 @@
       tabs.append(b);
     }
     const table = el("div", "hall-table");
-    const head = el("div", "hall-head"); head.append(el("span", "hall-r", "Rank"), el("span", "hall-n", "Name"), el("span", "", tab.unit === "mi" ? "Miles" : tab.unit === "POIs" ? "POIs" : tab.unit === "level" ? "Avg level" : "Trails"));
+    const head = el("div", "hall-head"); head.append(el("span", "hall-r", "Rank"), el("span", "hall-n", "Name"), el("span", "", tab.unit === "mi" ? "Miles" : tab.unit === "POIs" ? "POIs" : tab.unit === "level" ? "Avg difficulty" : "Trails"));
     table.append(head);
     if (!rows.length) table.append(el("p", "hall-msg", "No scores yet. Finish a trail and sync to get on the board."));
     for (const s of rows) {
@@ -547,11 +547,14 @@
     const tile = (v, label) => { const t = el("div", "hall-tile"); t.append(el("b", "", String(v)), el("span", "", label)); return t; };
     const tiles = el("div", "hall-tiles");
     tiles.append(tile(s.trails || 0, "Trails"), tile(s.season || 0, `${B.SEASON} season`), tile(Number(s.miles || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }), "Miles"),
-      tile(s.longest || 0, "Longest trail (mi)"), tile(s.bestDay || 0, "Best day"), tile(s.bestWeek || 0, "Best week"), tile(s.bestMonth || 0, "Best month"), tile(s.pois || 0, "POIs"), tile(Number(s.avgLevel || 0).toFixed(1), "Avg level"), tile(s.streak || 0, "Day streak"));
+      tile(s.longest || 0, "Longest trail (mi)"), tile(s.bestDay || 0, "Best day"), tile(s.bestWeek || 0, "Best week"), tile(s.bestMonth || 0, "Best month"), tile(s.pois || 0, "POIs"), tile(Number(s.avgLevel || 0).toFixed(1), "Average difficulty level"), tile(s.streak || 0, "Day streak"));
     const ranks = el("div", "hall-ranks");
+    ranks.append(el("div", "hall-ranks-head", "Ranks"));
     for (const t of B.TABS) {
       const r = B.rank(hall.scouts, t.field).find((x) => x.id === s.id);
-      ranks.append(el("div", "", `${t.label}: ${r ? `#${r.rank} of ${hall.scouts.length}` : "not ranked yet"}`));
+      const line = el("div", "hall-rank-line");
+      line.append(el("span", "hall-rank-cat", t.label.replace("\n", " ")), el("span", "hall-rank-val", r ? `#${r.rank}` : "—"), el("span", "hall-rank-of", r ? `out of ${hall.scouts.length}` : "not ranked"));
+      ranks.append(line);
     }
     hall.inProfile = true;
     $("hall-back").querySelector("span").textContent = "Back";

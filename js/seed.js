@@ -89,7 +89,8 @@
 
   // Pretend scouts for the Hall of Scouts: always shown for now (temporary, remove before the scouts get the app).
   function fakeScouts() {
-    return FAKE_SCOUTS.map(([username, trails, season, longest, bestDay, bestWeek, bestMonth, streak, pois, avgLevel], i) => ({
+    const fix = (x) => (root.TN && root.TN.board && root.TN.board.sane ? root.TN.board.sane(x) : x);
+    return FAKE_SCOUTS.map(([username, trails, season, longest, bestDay, bestWeek, bestMonth, streak, pois, avgLevel], i) => fix({
       id: `demo${i}`, username, trails, season, miles: Math.round(trails * 3.7), longest, bestDay, bestWeek, bestMonth, streak, pois, avgLevel,
     }));
   }

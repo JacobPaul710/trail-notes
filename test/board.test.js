@@ -128,3 +128,13 @@ test("timing log reads like a stopwatch: started, paused, resumed, finished", ()
   assert.deepEqual(T.log(d, true).map((l) => l.label), ["Trail started", "Trail finished"]);
   assert.deepEqual(T.log(d, false).map((l) => l.label), ["Trail started", "Trail paused"]);
 });
+
+test("a week can never beat its month, and a scout's numbers agree", () => {
+  const B = global.TN.board;
+  const card = (y, m, d) => ({ status: "done", finishedAt: new Date(y, m, d, 12).getTime(), miles: 2 });
+  const cards = [...Array(15).fill(0).map(() => card(2026, 10, 30)), ...Array(14).fill(0).map(() => card(2026, 11, 1))];
+  const s = B.computeStats(cards);
+  assert.ok(s.bestWeek <= s.bestMonth && s.bestDay <= s.bestWeek);
+  const f = B.sane({ trails: 120, season: 39, bestDay: 11, bestWeek: 29, bestMonth: 24, longest: 7.5, miles: 400, streak: 7 });
+  assert.equal(f.bestWeek, 24);
+});

@@ -31,8 +31,10 @@
       pois += (c.pois || []).length;
       const lv = c.answers && c.answers.level && c.answers.level.status === "answered" ? parseInt(String(c.answers.level.value).replace(/\D/g, ""), 10) : 0;
       if (lv > 0) { levelSum += lv; levelN++; }
-      const w = new Date(c.finishedAt); w.setHours(0, 0, 0, 0); w.setDate(w.getDate() - ((w.getDay() + 6) % 7));   // the week starts Monday
-      perWeek.set(dayKey(w.getTime()), (perWeek.get(dayKey(w.getTime())) || 0) + 1);
+      // The week starts Monday and stops at the month's end, so a week can never beat its month.
+      const w = new Date(c.finishedAt); w.setHours(0, 0, 0, 0); w.setDate(w.getDate() - ((w.getDay() + 6) % 7));
+      const wk = `${dayKey(w.getTime())}|${monthKey(c.finishedAt)}`;
+      perWeek.set(wk, (perWeek.get(wk) || 0) + 1);
       perDay.set(dayKey(c.finishedAt), (perDay.get(dayKey(c.finishedAt)) || 0) + 1);
       perMonth.set(monthKey(c.finishedAt), (perMonth.get(monthKey(c.finishedAt)) || 0) + 1);
     }
@@ -45,6 +47,17 @@
       trails: done.length, season, miles: Math.round(miles * 100) / 100, longest: Math.round(longest * 100) / 100,
       bestDay: Math.max(0, ...perDay.values()), bestWeek: Math.max(0, ...perWeek.values()), pois, avgLevel: levelN ? Math.round((levelSum / levelN) * 10) / 10 : 0, bestMonth: Math.max(0, ...perMonth.values()), streak,
     };
+  }
+
+  /** Makes a scout's numbers agree with each other (a day can't beat its week, a week its month, a month the total...). Used on every scout shown. */
+  function sane(s) {
+    const o = { ...s };
+    const n = (k) => Math.max(0, Number(o[k]) || 0);
+    o.trails = n("trails"); o.season = Math.min(n("season"), o.trails);
+    o.bestMonth = Math.min(n("bestMonth"), o.trails); o.bestWeek = Math.min(n("bestWeek"), o.bestMonth); o.bestDay = Math.min(n("bestDay"), o.bestWeek);
+    o.streak = Math.min(n("streak"), o.trails);
+    if (n("miles") > 0 && n("longest") > n("miles")) o.longest = n("miles");
+    return o;
   }
 
   const TABS = [
@@ -157,12 +170,12 @@
       const res = await api(`scouts?pageSize=300${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`);
       if (!res.ok) throw new Error("Couldn't load the Hall of Scouts.");
       const j = await res.json();
-      for (const d of j.documents || []) out.push({ ...fromDoc(d), id: String(d.name || "").split("/").pop() });
+      for (const d of j.documents || []) out.push({ ...sane(fromDoc(d)), id: String(d.name || "").split("/").pop() });
       token = j.nextPageToken || "";
       if (!token) break;
     }
     return out;
   }
 
-  (root.TN = root.TN || {}).board = { SEASON, TABS, ready, computeStats, rank, signIn, signedIn, signOut, uid, me, claim, push, list, nameProblem, api, fromDoc, toFields };
+  (root.TN = root.TN || {}).board = { SEASON, TABS, ready, computeStats, sane, rank, signIn, signedIn, signOut, uid, me, claim, push, list, nameProblem, api, fromDoc, toFields };
 })(typeof self !== "undefined" ? self : globalThis);

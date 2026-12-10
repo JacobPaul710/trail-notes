@@ -3002,7 +3002,11 @@
 
     document.querySelectorAll(".menu-btn").forEach((b) => b.addEventListener("click", () => setDrawer(true)));
     $("scrim").addEventListener("click", () => setDrawer(false));
-    document.querySelectorAll(".theme-opt").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.theme, currentMode())));
+    document.querySelectorAll(".theme-opt").forEach((b) => b.addEventListener("click", () => {
+      applyTheme(b.dataset.theme, currentMode());
+      $("theme-menu").hidden = true;   // picking a theme closes the list; tap Theme again to change it
+      $("theme-btn").setAttribute("aria-expanded", "false");
+    }));
     $("mode-toggle").addEventListener("click", () => applyTheme(currentTheme(), currentMode() === "day" ? "night" : "day"));
     $("theme-btn").addEventListener("click", () => {
       const menu = $("theme-menu");

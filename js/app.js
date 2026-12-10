@@ -3504,11 +3504,6 @@
     document.addEventListener("tn-drawer-open", showZoneBtn);
     showZoneBtn();
     $("poi-off-btn").addEventListener("click", createOffTrailPoi);
-    $("relay-test-btn").addEventListener("click", async () => {
-      TN.errlog.add("relay-test", "Support relay test");
-      const ok = await TN.errlog.send(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], () => ({ screen: state.view }));
-      notice(ok ? "Test log sent" : "Not sent", ok ? "Check the support inbox in a minute." : "No signal, or nothing to send.");
-    });
     $("poi-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     $("hall-open").addEventListener("click", () => { hall.inProfile = false; $("hall-back").querySelector("span").textContent = "Home"; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
     $("hall-back").addEventListener("click", () => { if (hall.inProfile) hallBoard(); else show("areas"); });   // from a profile, Back returns to the board

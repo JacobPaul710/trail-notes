@@ -74,7 +74,7 @@
   </div>
   <div class="drawer-foot">
     <button type="button" id="newver-btn" class="newver" hidden><span>New version available</span><span>Update now?</span></button>
-    <span class="ver-wrap"><span id="app-version">Trail Notes v0.40.0</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
+    <span class="ver-wrap"><span id="app-version">Trail Notes v0.41.0</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
     <span>© 2026 Jacob Scott. All rights reserved.</span>
     <span class="drawer-note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a></span>
   </div>
@@ -167,18 +167,18 @@
     <div class="section-head"><span>Trails</span><span>in list order</span></div>
     <div id="timing-strip" class="timing-strip" hidden></div>
     <div id="card-list" class="card-list"></div>
-    <button type="button" id="check-sheet" class="btn-ghost wide" hidden>Check the sheet for new trails</button>
-    <span id="check-status" class="paste-status" aria-live="polite"></span>
-    <button type="button" id="add-trails" class="btn-ghost wide">+ Add trails</button>
-    <section class="panel area-desc-panel" id="vehicle-panel">
-      <label for="area-vehicle" class="small-label">Vehicle used (for every trail in this area)</label>
-      <select id="area-vehicle"></select>
-    </section>
     <section class="panel area-desc-panel">
       <label for="area-desc" class="small-label">Area description (used in every trail's summary: "…through the ___")</label>
       <textarea id="area-desc" rows="3" placeholder="e.g. flourishing forest (the keyboard's mic works here)"></textarea>
       <button type="button" id="area-desc-save" class="btn-primary slim" disabled>Saved</button>
     </section>
+    <section class="panel area-desc-panel" id="vehicle-panel">
+      <label for="area-vehicle" class="small-label">Vehicle used (for every trail in this area)</label>
+      <select id="area-vehicle"></select>
+    </section>
+    <button type="button" id="check-sheet" class="btn-ghost wide" hidden>Check the sheet for new trails</button>
+    <span id="check-status" class="paste-status" aria-live="polite"></span>
+    <button type="button" id="add-trails" class="btn-ghost wide">+ Add trails</button>
   </div>
 </section>
 

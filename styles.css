@@ -708,3 +708,23 @@ select.vehicle-warn { border: 2px solid var(--zone-c); background: color-mix(in 
 #restr.bubbles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #restr .bubble { width: 100%; justify-content: center; text-align: center; padding: 0 8px; min-height: 52px; border-radius: 16px; line-height: 1.2; }
 .paste-status:empty, .summary-gaps:empty { display: none; }
+
+/* ===== Polish pass (v0.59): one radius, soft depth, press feedback, clear focus ===== */
+html { -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; text-rendering: optimizeLegibility; }
+.panel, .plan-card, .sync-bar, .timing-row, .checklist > * { border-radius: 16px; }
+.panel, .sync-bar, .plan-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .22), 0 6px 18px rgba(0, 0, 0, .12); }
+.trail-card { border-radius: 16px; transition: transform .12s ease, border-color .15s ease, background-color .15s ease; }
+button, .btn-ghost, .btn-primary, .btn-warn, .bubble, .drawer-btn, .zone-launch, .plan-launch, .poi-launch, .bug-btn { transition: transform .1s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease; }
+button:not(:disabled):active, .trail-card:active, .bubble:active { transform: scale(.98); }
+.btn-primary, .btn-ghost, .btn-warn { border-radius: 14px; min-height: 48px; font-weight: 700; letter-spacing: .01em; }
+.btn-primary.slim, .btn-ghost.slim, .btn-warn.slim { min-height: 44px; }
+.btn-primary { box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 28%, transparent); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+input, select, textarea { border-radius: 12px; transition: border-color .15s ease, box-shadow .15s ease; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.section-head > span:first-child { letter-spacing: .08em; }
+.sheet { border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, .35); }
+.sheet-wrap.center .sheet { border-radius: 22px; }
+.mic-area.panel .mic-hint { max-width: 330px; text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: .01ms !important; } }
+#home-link-btn { width: 100%; margin-top: 10px; }

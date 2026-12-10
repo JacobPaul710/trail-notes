@@ -2814,6 +2814,46 @@
     openSheet("Add POIs", body);
   }
 
+  /** A POI made away from any trail (menu > Create off trail POI). Saved on the phone: type, name, short description. */
+  function createOffTrailPoi() {
+    const body = el("div", "sheet-body");
+    const typeLab = el("label", "small-label", "Type");
+    const sel = el("select");
+    sel.id = "otp-type";
+    typeLab.htmlFor = "otp-type";
+    const blank = el("option", "", "Choose a type");
+    blank.value = "";
+    sel.append(blank);
+    for (const t of POI_TYPES) { const o = el("option", "", t); o.value = t; sel.append(o); }
+    const nameLab = el("label", "small-label", "Name");
+    const name = el("input"); name.type = "text"; name.id = "otp-name"; name.autocomplete = "off"; nameLab.htmlFor = "otp-name";
+    const descLab = el("label", "small-label", "Brief description");
+    const desc = el("textarea"); desc.rows = 3; desc.id = "otp-desc"; descLab.htmlFor = "otp-desc";
+    const save = el("button", "btn-primary slim", "Save");
+    save.type = "button";
+    save.disabled = true;
+    const ready = () => { save.disabled = !sel.value || !name.value.trim(); };
+    sel.addEventListener("change", ready);
+    name.addEventListener("input", ready);
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      try {
+        const list = (await db.get("kv", "offpois")) || [];
+        list.push({ id: `${Date.now()}`, type: sel.value, name: name.value.trim(), desc: desc.value.trim(), at: Date.now() });
+        await db.put("kv", list, "offpois");
+      } catch (e) {
+        TN.errlog.add("offtrail-poi", e);
+        closeSheet();
+        notice("Save failed", "Device storage is full.");
+        return;
+      }
+      closeSheet();
+      notice("POI created", "POI successfully created and saved locally. Grab some photos.");   // OK returns to the menu, where you started
+    });
+    body.append(typeLab, sel, nameLab, name, descLab, desc, save);
+    openSheet("Create off trail POI", body);
+  }
+
   // ---------- the pop-up sheet ----------
 
   let sheetReturn = null;
@@ -3265,6 +3305,7 @@
     const showZoneBtn = () => { $("zone-btn").hidden = !isManager(); $("nearby-btn").hidden = isManager(); };
     document.addEventListener("tn-drawer-open", showZoneBtn);
     showZoneBtn();
+    $("poi-off-btn").addEventListener("click", createOffTrailPoi);
     $("hall-open").addEventListener("click", () => { hall.inProfile = false; $("hall-back").querySelector("span").textContent = "Home"; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
     $("hall-back").addEventListener("click", () => { if (hall.inProfile) hallBoard(); else show("areas"); });   // from a profile, Back returns to the board
     $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); toast("Signed out of Google."); });

@@ -19,13 +19,44 @@
     return read().map((x) => `${new Date(x.at).toISOString()} ${x.where}: ${x.what}`).join("\n");
   }
 
+  /** What the support team needs to tell one phone from another. Nothing precise: no location, no coordinates. */
+  async function context(extra) {
+    const c = {};
+    const ls = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+    const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+    c.scout = ls("tn-board-name") || "none chosen";
+    c.account = ls("tn-google-email") || "not signed in";
+    c.signedIn = !!ls("tn-google-linked");
+    const ios = ua.match(/OS (\d+)[_.](\d+)/);
+    const and = ua.match(/Android (\d+(\.\d+)?)/);
+    c.os = /iPhone|iPad/.test(ua) ? `iOS ${ios ? ios[1] + "." + ios[2] : "?"}` : and ? `Android ${and[1]}` : /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : "unknown";
+    c.device = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : and ? ((ua.match(/;\s*([^;)]+)\s+Build/) || [])[1] || "Android phone") : "computer";
+    const br = ua.match(/(CriOS|FxiOS|EdgiOS|Edg|Chrome|Firefox)\/([\d.]+)/) || ua.match(/Version\/([\d.]+).*Safari/);
+    c.browser = br ? (br[2] ? `${br[1]} ${br[2].split(".")[0]}` : `Safari ${br[1].split(".")[0]}`) : "unknown";
+    try { c.installed = (matchMedia("(display-mode: standalone)").matches || navigator.standalone) ? "installed app" : "in a browser"; } catch (e) { c.installed = "unknown"; }
+    c.online = (typeof navigator !== "undefined" && navigator.onLine) ? "online" : "offline";
+    const cn = typeof navigator !== "undefined" && navigator.connection;
+    c.connection = cn ? [cn.type, cn.effectiveType].filter(Boolean).join(" / ") || "unknown" : "not reported by this phone";
+    try {
+      if (navigator.getBattery) { const b = await navigator.getBattery(); c.battery = `${Math.round(b.level * 100)}%${b.charging ? " (charging)" : ""}`; }
+      else c.battery = "not reported by this phone";
+    } catch (e) { c.battery = "not reported by this phone"; }
+    c.lowPower = "not reported by this phone";
+    try {
+      if (navigator.storage && navigator.storage.estimate) { const s = await navigator.storage.estimate(); c.freeStorage = s.quota ? `${Math.max(0, Math.round((s.quota - (s.usage || 0)) / 1048576))} MB free for the app` : "unknown"; }
+      else c.freeStorage = "unknown";
+    } catch (e) { c.freeStorage = "unknown"; }
+    return Object.assign(c, extra || {});
+  }
+
   /** Send the log to the support relay (if one is set up), then clear it. Quiet: never bothers the scout. */
-  async function send(version) {
+  async function send(version, extra) {
     const url = (root.TN.config || {}).SUPPORT_URL;
     const l = read();
     if (!url || !l.length || (typeof navigator !== "undefined" && !navigator.onLine)) return false;
     try {
-      await fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ version, entries: l.map((x) => ({ at: new Date(x.at).toISOString(), where: x.where, what: x.what })) }) });
+      const ctx = await context(typeof extra === "function" ? extra() : extra);
+      await fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ version, context: ctx, entries: l.map((x) => ({ at: new Date(x.at).toISOString(), where: x.where, what: x.what })) }) });
       write(read().slice(l.length));   // keep anything logged while sending
       return true;
     } catch (e) { return false; }

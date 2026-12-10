@@ -937,7 +937,7 @@
       try { sheetNote = await markTrackedOnSheets(files.map((f) => f.card)); } catch (e) { sheetNote = ""; sheetProblem = "Please submit a bug report."; }
       const who = drive.account();
       const msg = `Sent ${plural(todo.length, "trail", "trails")} to the Trail Notes folder in your Google Drive${who ? ` (${who})` : ""}. To check, open Drive and look for that folder.${sheetNote}${photosSent ? ` Also sent ${plural(photosSent, "POI photo", "POI photos")}.` : ""}`;
-      TN.errlog.send(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0]);   // quiet: the support team gets the log, the scout never sees it
+      TN.errlog.send(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], () => ({ screen: state.view }));   // quiet: the support team gets the log, the scout never sees it
       if (sheetProblem) notice("Synced", `Trails synced to Google Drive. Trail List status was not updated. ${sheetProblem}`, driveLink("Open in Drive"));
       else if (quiet) toast(`Synced ${plural(todo.length, "trail", "trails")} to Drive`);
       else notice("Synced", msg, driveLink("Open in Drive"));
@@ -3316,7 +3316,7 @@
     $("poi-off-btn").addEventListener("click", createOffTrailPoi);
     $("relay-test-btn").addEventListener("click", async () => {
       TN.errlog.add("relay-test", "Support relay test");
-      const ok = await TN.errlog.send(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0]);
+      const ok = await TN.errlog.send(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], () => ({ screen: state.view }));
       notice(ok ? "Test log sent" : "Not sent", ok ? "Check the support inbox in a minute." : "No signal, or nothing to send.");
     });
     $("poi-back").addEventListener("click", () => { show("areas"); setDrawer(true); });

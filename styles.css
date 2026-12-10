@@ -648,3 +648,9 @@ select, input[type="number"], input[type="date"], input[type="search"], input[ty
 :root[data-mode="day"] { --menu-c: #3f7a52; }
 :root[data-theme="mono"][data-mode="day"] { --menu-c: #000000; }
 :root[data-theme="dusk"][data-mode="day"] { --menu-c: #b85a24; }
+/* Sticky mic: a round button floating at the bottom of the trail screen, tappable from anywhere on the page */
+#view-card .mic-btn { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); z-index: 20; width: 88px; height: 88px; gap: 2px; font-size: 11px; box-shadow: 0 4px 14px rgba(0,0,0,.45), 0 0 0 6px var(--accent-soft); }
+#view-card .mic-btn svg { width: 34px; height: 34px; }
+#view-card .mic-btn.recording { box-shadow: 0 4px 14px rgba(0,0,0,.45), 0 0 0 8px color-mix(in srgb, var(--red) 22%, transparent); }
+#view-card .mic-area { padding-bottom: 0; }
+#view-card .page { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 130px); }

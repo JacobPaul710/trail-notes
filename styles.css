@@ -654,3 +654,10 @@ select, input[type="number"], input[type="date"], input[type="search"], input[ty
 #view-card .mic-btn.recording { box-shadow: 0 4px 14px rgba(0,0,0,.45), 0 0 0 8px color-mix(in srgb, var(--red) 22%, transparent); }
 #view-card .mic-area { padding-bottom: 0; }
 #view-card .page { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 130px); }
+
+/* Photos full screen (pinch to zoom) */
+.level-img { cursor: zoom-in; }
+.photo-wrap { position: fixed; inset: 0; z-index: 200; background: #000; display: flex; align-items: center; justify-content: center; touch-action: none; overflow: hidden; }
+.photo-wrap[hidden] { display: none; }
+.photo-img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; touch-action: none; }
+.photo-close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; z-index: 1; padding: 10px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.6); color: #fff; font: inherit; font-weight: 600; }

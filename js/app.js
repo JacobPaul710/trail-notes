@@ -2780,7 +2780,8 @@
   function levelPrompt(card, level) {
     const L = TN.levels.LEVELS[level];
     const body = el("div");
-    const img = el("img", "level-img"); img.src = L.img; img.alt = `${level} example`;
+    const img = el("img", "level-img"); img.src = L.img; img.alt = `${level} example. Tap to enlarge.`;
+    img.addEventListener("click", () => TN.photoView.open(L.img, `${level} example`));
     const chosen = new Set(card.levelFor === level ? card.levelReqs || [] : []);
     const list = el("div", "level-reqs");
     const ok = el("button", "btn-primary slim", "Confirm"); ok.type = "button"; ok.disabled = !chosen.size;

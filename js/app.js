@@ -1078,7 +1078,7 @@
       }
       boardPush().catch(() => {});
       await renderSync(all);
-      if (tapped) notice("Nothing to send", all.some((c) => c.syncedAt) ? "Everything is already in your Drive." : "Nothing to send yet. Trails go to Drive once you've finished them.");
+      if (tapped) { const any = all.some((c) => !!c.updatedAt && isFinished(c)); notice(any ? "Up to date" : "Nothing to sync", any ? "Completed trails synced." : "No completed trails found."); }
       return;
     }
     const photosSent = quiet ? 0 : await poiPhotoStep();

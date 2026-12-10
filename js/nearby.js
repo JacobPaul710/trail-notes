@@ -3,7 +3,7 @@
 // Firestore: nearby/{uid} = name (empty when private), visibility, lat, lon, updatedAt; nearbyContact/{uid} = contact (only readable when public).
 (function (root) {
   const B = () => root.TN.board;
-  const WEEK = 7 * 24 * 3600 * 1000;
+  const DAY = 24 * 3600 * 1000;   // a shared location disappears after 24 hours unless a newer one replaces it
   /** Public scouts are placed to about a kilometre, private ones to about seven miles. */
   const round = (n, visibility) => { const k = visibility === "public" ? 100 : 10; return Math.round(n * k) / k; };
 
@@ -36,7 +36,7 @@
   /** Everyone else seen in the last week. */
   async function others(list) {
     const me = B().uid();
-    return list.filter((d) => d.id !== me && Number.isFinite(d.lat) && Number.isFinite(d.lon) && d.updatedAt && Date.now() - d.updatedAt < WEEK);
+    return list.filter((d) => d.id !== me && Number.isFinite(d.lat) && Number.isFinite(d.lon) && d.updatedAt && Date.now() - d.updatedAt < DAY);
   }
   const contactOf = async (uid) => ((await read("nearbyContact", uid)) || {}).contact || "";
 

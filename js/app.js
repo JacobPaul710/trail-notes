@@ -3497,7 +3497,15 @@
     const verNewer = (a, b) => { for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); return false; };
     let verBusy = false;
     /** Fetch the new version: refresh the saved copy of the app, then reload. */
-    async function fetchNewVersion() {
+    async function fetchNewVersion(target) {
+      try {   // the new files can take a few minutes to reach the server: say so instead of waiting for nothing
+        const t = await (await fetch(`sw.js?t=${Date.now()}`, { cache: "no-store" })).text();
+        if (target && !t.includes(`trail-notes-v${target}"`)) {
+          try { localStorage.removeItem("tn-updating"); } catch (e) { /* ignore */ }
+          notice("Update isn't ready yet", `Version ${target} is still being published. Wait a few minutes, then tap Update now again.`);
+          return;
+        }
+      } catch (e) { /* carry on */ }
       const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
       let swapped = false;
       if (reg) {
@@ -3532,7 +3540,7 @@
           if (rec || !$("sheet-wrap").hidden) { toast(`Version ${label(theirs)} is available. Finish what you're doing, then check again.`); return; }
           toast("Updating…", true);
           try { localStorage.setItem("tn-updating", label(theirs)); } catch (e) { /* ignore */ }
-          await fetchNewVersion();
+          await fetchNewVersion(label(theirs));
         } else if (verNewer(mine, theirs)) toast(`This copy (${label(mine)}) is newer than the published version (${label(theirs)}).`);
         else toast(`You have the latest version (${label(mine)}).`);
       } finally { verBusy = false; }
@@ -3561,7 +3569,7 @@
       try {
         toast("Updating…", true);
         try { localStorage.setItem("tn-updating", latestSeen); } catch (e) { /* ignore */ }
-        await fetchNewVersion();
+        await fetchNewVersion(latestSeen);
       } finally { verBusy = false; }
     });
     document.addEventListener("tn-drawer-open", refreshUpdateBtn);

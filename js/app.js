@@ -336,7 +336,7 @@
     if (!drive.linked()) {
       dot.className = "link-dot idle";
       $("sync-sub").textContent = waiting ? `${plural(waiting, "trail", "trails")} not backed up yet` : "";
-      btn.textContent = "Sign in to sync";
+      btn.textContent = "Sign in";
       btn.disabled = !on;
     } else if (state.syncError) {
       dot.className = "link-dot bad";

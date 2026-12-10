@@ -1,4 +1,4 @@
-// © 2026 Jacob Scott. All rights reserved.
+// © 2026–2027 Jacob Scott. All rights reserved.
 // A quiet log of what went wrong on this phone (time + what failed). Scouts never see it.
 // It rides along with "Report bug" and goes to the support address after a sync. No trail data, no personal info.
 (function (root) {

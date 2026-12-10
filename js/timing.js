@@ -1,4 +1,4 @@
-// © 2026 Jacob Scott. All rights reserved.
+// © 2026–2027 Jacob Scott. All rights reserved.
 // Trail timing: Start / Pause / Resume per trail, kept as time segments.
 // A trail can have several segments (it forks, you pause it, drive the other trail, come back and resume).
 // Each segment is { start, end } in the phone's clock (ms); end is null while it's running.

@@ -56,7 +56,7 @@
     if (!url || !l.length || (typeof navigator !== "undefined" && !navigator.onLine)) return false;
     try {
       const ctx = await context(typeof extra === "function" ? extra() : extra);
-      await fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ version, context: ctx, entries: l.map((x) => ({ at: new Date(x.at).toISOString(), where: x.where, what: x.what })) }) });
+      await fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ key: (root.TN.config || {}).SUPPORT_KEY || "", version, context: ctx, entries: l.map((x) => ({ at: new Date(x.at).toISOString(), where: x.where, what: x.what })) }) });
       write(read().slice(l.length));   // keep anything logged while sending
       return true;
     } catch (e) { return false; }
@@ -70,7 +70,7 @@
       const ctx = await context(typeof extra === "function" ? extra() : extra);
       const at = new Date().toISOString();
       const entries = [{ at, where: "bug-report", what: `[${kind}] ${description}` }].concat(read().slice(-20).map((x) => ({ at: new Date(x.at).toISOString(), where: x.where, what: x.what })));
-      await fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ version, context: ctx, entries, report: { kind, description, at } }) });
+      await fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ key: (root.TN.config || {}).SUPPORT_KEY || "", version, context: ctx, entries, report: { kind, description, at } }) });
       return true;
     } catch (e) { return false; }
   }

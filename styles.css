@@ -742,3 +742,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .drawer-trail-list .panel-row, .drawer-trail-list .sheet-head { gap: 10px; }
 #sync-title { font-size: 16px; }
 .drawer-trail-list #home-link-btn, .drawer-trail-list #home-new-sheet { width: 100%; }
+
+.sync-bar { flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 18px 16px; }
+.sync-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.sync-text { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sync-bar #sync-btn { min-width: 140px; margin-top: 4px; }

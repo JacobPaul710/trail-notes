@@ -2460,6 +2460,19 @@
       items.push({ label: "Time", text: card.timeText }); lit++;
     }
     showLengthTime(card);
+    // Seasonal or legal restrictions said out loud (only the clear phrases, so "seasonal creeks" doesn't count).
+    const say = [];
+    if (/season(al)?\s+(restrictions?|closures?)/i.test(text)) say.push("Seasonal Restrictions");
+    if (/permits?\s+(is\s+|are\s+)?required|(requires?|need|needs)\s+a\s+permit/i.test(text)) say.push("Permit Required");
+    if (/one[\s-]?way/i.test(text)) say.push("One Way Only");
+    if (!say.length && /\bno\s+(seasonal\s+|legal\s+)?restrictions?\b/i.test(text) && !(card.restrictions && card.restrictions.length)) say.push(NO_RESTR);
+    if (say.length) {
+      const next = new Set(say.includes(NO_RESTR) ? [] : (card.restrictions || []).filter((r) => r !== NO_RESTR));
+      for (const r of say) next.add(r);
+      card.restrictions = RESTRICTIONS.filter((r) => next.has(r));
+      items.push({ label: "Restrictions", text: say.join(", ") }); lit++;
+      renderRestrictions();
+    }
     card.said.push({ text, at: Date.now() });
     return { lit, unclear, items };
   }

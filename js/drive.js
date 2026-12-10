@@ -63,7 +63,7 @@
     // Tell Google to cancel this sign-in too, so the old token is dead everywhere (quiet; signing out never waits on it).
     const t = stored();
     if (t && t.token && typeof fetch === "function") { try { fetch("https://oauth2.googleapis.com/revoke", { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `token=${encodeURIComponent(t.token)}` }).catch(() => {}); } catch (e) { /* ignore */ } }
-    del(LINKED); del(FOLDER_ID); del("tn-google-pending"); del(EMAIL);
+    del(KEY); del(LINKED); del(FOLDER_ID); del("tn-google-pending"); del(EMAIL);
   }
 
   /** Which Google account is signed in (shown so you know). Needs a good token; safe to fail. */

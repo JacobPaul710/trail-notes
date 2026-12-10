@@ -2834,12 +2834,13 @@
     const save = el("button", "btn-primary", "Save");
     save.type = "button";
     save.disabled = true;
-    const ready = () => { save.disabled = !sel.value || !name.value.trim() || desc.value.trim().split(/\s+/).filter(Boolean).length < 3; };
+    const ready = () => { save.disabled = !sel.value || !name.value.trim() || !desc.value.trim(); };
     sel.addEventListener("change", ready);
     name.addEventListener("input", ready);
     desc.addEventListener("input", ready);
     const home = () => { show("areas"); setDrawer(true); };   // OK returns to the menu, where you started
     save.addEventListener("click", async () => {
+      if (desc.value.trim().split(/\s+/).filter(Boolean).length < 3) { notice("Can't save yet", "Three word minimum required for POI description."); return; }
       save.disabled = true;
       try {
         const list = (await db.get("kv", "offpois")) || [];

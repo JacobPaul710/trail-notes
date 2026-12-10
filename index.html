@@ -74,7 +74,7 @@
   </div>
   <div class="drawer-foot">
     <button type="button" id="newver-btn" class="newver" hidden><span>New version available</span><span>Update now?</span></button>
-    <span class="ver-wrap"><span id="app-version">Trail Notes v0.53.0</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
+    <span class="ver-wrap"><span id="app-version">Trail Notes v0.54.0</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
     <span>© 2026–2027 Jacob Scott. All rights reserved.</span>
     <span class="drawer-note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a></span>
   </div>
@@ -171,8 +171,8 @@
     <div id="timing-strip" class="timing-strip" hidden></div>
     <div id="card-list" class="card-list"></div>
     <section class="panel area-desc-panel">
-      <label for="area-desc" class="small-label">Area description (used in every trail's summary: "…through the ___")</label>
-      <textarea id="area-desc" rows="3" placeholder="e.g. flourishing forest (the keyboard's mic works here)"></textarea>
+      <label for="area-desc" class="small-label">Area description (used in every trail summary)</label>
+      <textarea id="area-desc" rows="3" placeholder="e.g. flourishing forest"></textarea>
       <button type="button" id="area-desc-save" class="btn-primary slim" disabled>Saved</button>
     </section>
     <section class="panel area-desc-panel" id="vehicle-panel">
@@ -281,16 +281,16 @@
     </section>
 
     <section>
-      <div class="section-head"><span>Criteria</span><span>tap one to set or check it</span></div>
+      <div class="section-head"><span>Criteria</span><span>tap to select</span></div>
       <div id="checklist" class="checklist"></div>
     </section>
 
-    <section class="mic-area">
+    <section class="panel mic-area">
       <button type="button" id="mic-btn" class="mic-btn" aria-label="Tap to talk">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         <span id="mic-label">Tap to talk</span>
       </button>
-      <p id="mic-hint" class="mic-hint">Talk through the trail. Record as many messages as you like, then tap Translate to text.</p>
+      <p id="mic-hint" class="mic-hint">Tap the mic and talk as you drive through the trail.<br>Criteria, length, time and seasonal restrictions can be entered with the mic.<br>Record as many messages as you need, then tap Translate to text to apply.</p>
       <div id="recordings" class="recordings"></div>
       <button type="button" id="translate-btn" class="btn-primary" hidden>Translate to text</button>
     </section>
@@ -304,7 +304,7 @@
     </section>
 
     <section>
-      <div class="section-head"><span>Seasonal or legal restrictions</span><span>pick all that apply</span></div>
+      <div class="section-head"><span>Seasonal or legal restrictions</span><span>select all that apply</span></div>
       <div id="restr" class="bubbles" role="group" aria-label="Seasonal or legal restrictions"></div>
     </section>
 
@@ -315,16 +315,16 @@
     </section>
 
     <section class="panel curator-panel">
-      <label class="check-row"><input type="checkbox" id="curator-on"> <span>Note for the data curating team</span></label>
+      <label class="check-row"><input type="checkbox" id="curator-on"> <span>Add note to the Data Curation team.</span></label>
       <textarea id="curator-text" rows="2" hidden placeholder="e.g. GPX files need stitching to be added to G drive (the keyboard's mic works here)"></textarea>
     </section>
 
     <section class="curator-panel">
       <div class="section-head"><span>Length and time</span></div>
       <label for="lt-miles" class="small-label">Length (miles)</label>
-      <input id="lt-miles" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 2.4 (the keyboard's mic works here)">
+      <input id="lt-miles" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 2.4">
       <label for="lt-time" class="small-label">Time it took</label>
-      <input id="lt-time" type="text" autocomplete="off" placeholder="e.g. 1 hour 30 minutes, or 1:30">
+      <input id="lt-time" type="text" autocomplete="off" placeholder="e.g. 1h 5m, or 1:05">
       <span id="lt-read" class="summary-gaps"></span>
     </section>
 

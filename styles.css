@@ -700,3 +700,10 @@ select.vehicle-warn { border: 2px solid var(--zone-c); background: color-mix(in 
 #view-bug .btn-primary { margin-top: 12px; width: 100%; }
 
 #drawer-signout { border-left: 4px solid color-mix(in srgb, var(--bug-c) 65%, var(--line)); }
+
+/* Wording pass: mic card, centered plus, even restriction buttons */
+.mic-area.panel { padding: 14px 12px; }
+.section-head.with-btn { justify-content: center; gap: 14px; }
+.section-head.with-btn .plus-btn { margin: 0; }
+#restr.bubbles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#restr .bubble { width: 100%; justify-content: center; text-align: center; padding: 0 8px; min-height: 52px; border-radius: 16px; line-height: 1.2; }

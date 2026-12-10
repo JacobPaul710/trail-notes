@@ -1923,7 +1923,7 @@
     if (!card.startPaved) out.push("paved or unpaved (where it starts)");
     if (needsEndsPaved(card) && !card.endsPaved) out.push("paved or unpaved (where it ends)");
     if (!(card.pois && card.pois.length) && !card.noPois) out.push("POIs (add one, or tick No POIs)");
-    if (!(card.restrictions && card.restrictions.length)) out.push("seasonal or legal restrictions (pick any, or No Restrictions Found)");
+    if (!(card.restrictions && card.restrictions.length)) out.push("seasonal or legal restrictions (select any, or No Restrictions Found)");
     const lv = card.answers.level && card.answers.level.status === "answered" ? card.answers.level.value : "";
     if (lv && !TN.levels.done(card, lv)) out.push(`${lv.toLowerCase()} requirements (tap Difficulty level and pick at least one)`);
     if (!(card.miles > 0)) out.push("length in miles");
@@ -1965,7 +1965,7 @@
 
   // ---------- Seasonal or legal restrictions (same choices as the sheet's dropdown) ----------
 
-  const RESTRICTIONS = ["Permit Required", "One Way Only", "Seasonal Restrictions", "No Restrictions Found"];
+  const RESTRICTIONS = ["Seasonal Restrictions", "Permit Required", "One Way Only", "No Restrictions Found"];
   const NO_RESTR = "No Restrictions Found";
 
   function renderRestrictions() {
@@ -2655,6 +2655,7 @@
     const box = $("recordings");
     box.textContent = "";
     const list = (await db.byCard(state.current.area, state.current.number)).sort((a, b) => a.at - b.at);
+    if (!list.length) box.append(el("p", "mic-hint", "No recordings created yet."));
     list.forEach((r, i) => {
       const wrap = el("div", "rec-wrap");
       const row = el("div", "rec");
@@ -2836,7 +2837,7 @@
     }
     const missing = TN.summary.gaps(paras);
     $("summary-gaps").textContent = missing.length
-      ? `Highlighted: ${missing.length} still missing. Talk about them or tap a criterion.`
+      ? `Highlighted: ${missing.length} missing. Use the microphone or tap a criterion.`
       : "Complete.";
   }
 
@@ -2850,7 +2851,7 @@
     const box = $("poi-list");
     box.textContent = "";
     if (!card.pois.length) {
-      box.append(el("span", "empty-note", card.noPois ? "No POIs on this trail." : "None yet. Tap + to add some, or tick No POIs."));
+      box.append(el("span", "empty-note", card.noPois ? "No POIs on this trail." : "No POIs created yet. Tap plus to create a POI or select No POIs below."));
       return;
     }
     card.pois.forEach((p, i) => {

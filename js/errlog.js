@@ -62,9 +62,22 @@
     } catch (e) { return false; }
   }
 
+  /** A bug report the scout wrote (the form). Sends the same phone details as the quiet log, plus their words. Needs signal. Returns true if it went out. */
+  async function sendReport(version, kind, description, extra) {
+    const url = (root.TN.config || {}).SUPPORT_URL;
+    if (!url || (typeof navigator !== "undefined" && !navigator.onLine)) return false;
+    try {
+      const ctx = await context(typeof extra === "function" ? extra() : extra);
+      const at = new Date().toISOString();
+      const entries = [{ at, where: "bug-report", what: `[${kind}] ${description}` }].concat(read().slice(-20).map((x) => ({ at: new Date(x.at).toISOString(), where: x.where, what: x.what })));
+      await fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ version, context: ctx, entries, report: { kind, description, at } }) });
+      return true;
+    } catch (e) { return false; }
+  }
+
   if (typeof window !== "undefined") {
     window.addEventListener("error", (ev) => add("error", ev.message));
     window.addEventListener("unhandledrejection", (ev) => add("promise", ev.reason));
   }
-  (root.TN = root.TN || {}).errlog = { add, list, clear, text, send };
+  (root.TN = root.TN || {}).errlog = { add, list, clear, text, send, sendReport };
 })(self);

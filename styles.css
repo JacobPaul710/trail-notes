@@ -694,3 +694,7 @@ select.vehicle-warn { border: 2px solid var(--zone-c); background: color-mix(in 
 .zone-row { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .zone-scout { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .zone-scout strong.near { color: #f2c94c; }
+
+#view-bug select, #view-bug textarea { width: 100%; font-size: 16px; border-radius: 12px; border: 1px solid var(--line); padding: 12px; background: var(--card); color: inherit; }
+#view-bug .small-label { display: block; margin-top: 12px; }
+#view-bug .btn-primary { margin-top: 12px; width: 100%; }

@@ -174,7 +174,7 @@
 
   function show(view) {
     state.view = view;
-    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby", "poi"]) $(`view-${v}`).hidden = v !== view;
+    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby", "poi", "bug"]) $(`view-${v}`).hidden = v !== view;
     window.scrollTo(0, 0);
   }
 
@@ -2948,6 +2948,49 @@
   }
 
   /** A POI made away from any trail (menu > Create off-trail POI). Its own screen. Saved on the phone: type, name, short description. */
+  const BUG_KINDS = ["Something crashed or froze", "Voice or microphone problem", "Drive sync problem", "Trail data looks wrong", "Map, zones or location problem", "Hall of Scouts or Nearby problem", "Something looks wrong on screen", "Something else"];
+  const BUG_WORDS = 150, BUG_PER_DAY = 5;
+  const bugToday = () => { const d = new Date(), k = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; try { const o = JSON.parse(localStorage.getItem("tn-bug-sent") || "{}"); return o.day === k ? { day: k, n: o.n } : { day: k, n: 0 }; } catch (e) { return { day: k, n: 0 }; } };
+  /** The Report a bug form: pick the kind, describe it, send. Needs signal. */
+  function openBugForm() {
+    const body = $("bug-body");
+    body.replaceChildren();
+    const h = el("h2", "", "Report a bug");
+    const kLab = el("label", "small-label", "What kind of problem?");
+    const kind = el("select"); kind.id = "bug-kind"; kLab.htmlFor = "bug-kind";
+    const blank = el("option", "", "Choose one"); blank.value = ""; kind.append(blank);
+    for (const k of BUG_KINDS) { const o = el("option", "", k); o.value = k; kind.append(o); }
+    const dLab = el("label", "small-label", "What happened?");
+    const desc = el("textarea"); desc.rows = 6; desc.id = "bug-desc"; dLab.htmlFor = "bug-desc"; desc.placeholder = "A few words about what you were doing and what went wrong.";
+    const count = el("span", "paste-status");
+    const net = el("p", "plan-sub");
+    const send = el("button", "btn-primary", "Send bug report"); send.type = "button";
+    const words = () => desc.value.trim().split(/\s+/).filter(Boolean).length;
+    const ready = () => {
+      const w = words();
+      count.textContent = `${w} / ${BUG_WORDS} words`;
+      count.style.color = w > BUG_WORDS ? "var(--red)" : "";
+      net.textContent = navigator.onLine ? "" : "You're offline. Sending a bug report needs internet.";
+      send.disabled = !kind.value || !w || w > BUG_WORDS || !navigator.onLine;
+    };
+    kind.addEventListener("change", ready); desc.addEventListener("input", ready);
+    window.addEventListener("online", ready); window.addEventListener("offline", ready);
+    send.addEventListener("click", async () => {
+      const t = bugToday();
+      if (t.n >= BUG_PER_DAY) { notice("Limit reached", `You can send ${BUG_PER_DAY} bug reports a day. Try again tomorrow.`); return; }
+      send.disabled = true; send.textContent = "Sending…";
+      const ok = await TN.errlog.sendReport(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], kind.value, desc.value.trim().replace(/\s+/g, " "), () => ({ screen: state.view }));
+      send.textContent = "Send bug report";
+      if (!ok) { notice("Not sent", "The report didn't go out. Check your internet and try again."); ready(); return; }
+      t.n++; try { localStorage.setItem("tn-bug-sent", JSON.stringify(t)); } catch (e) { /* ignore */ }
+      notice("Report sent", "Thank you. Your bug report was sent.", null, () => { show("areas"); setDrawer(false); });
+    });
+    body.append(h, kLab, kind, dLab, desc, count, net, send);
+    ready();
+    setDrawer(false);
+    show("bug");
+  }
+
   function createOffTrailPoi() {
     const body = $("poi-body");
     body.replaceChildren();
@@ -3362,13 +3405,8 @@
       for (const c of state.cards.values()) if (c.finishedAt || c.updatedAt) { c.updatedAt = Date.now(); await db.put("areacards", c); }   // so the trails sync again with the new vehicle
       renderSync().catch(() => {});
     });
-    $("report-btn").addEventListener("click", () => {
-      const v = $("app-version").textContent;
-      const log = TN.errlog.text();
-      const body = ["What went wrong?", "", "", "", "---", `${v} · ${navigator.userAgent}`, ...(log ? ["", "Error log:", log.split("\n").slice(-30).join("\n")] : []), "(Nothing else is sent: no answers, recordings or sign-in details.)"].join("\n");
-      setDrawer(false);
-      location.href = `mailto:${TN.config.REPORT_TO || ""}?subject=${encodeURIComponent("Trail Notes problem")}&body=${encodeURIComponent(body)}`;
-    });
+    $("report-btn").addEventListener("click", openBugForm);
+    $("bug-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     // Checking for the latest version: the visible "Check for updates" button in the menu, and the invisible tap area over the version number.
     const verNum = (t) => (String(t).match(/(\d+)\.(\d+)\.(\d+)/) || []).slice(1, 4).map(Number);
     const verNewer = (a, b) => { for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); return false; };

@@ -995,14 +995,20 @@
       const areasFile = byName.get("areas.json");
       let remoteAreas = [];
       if (areasFile) { try { const j = await read(areasFile); remoteAreas = Array.isArray(j) ? j : (j && j._list) || []; } catch (e) { if (e.code) throw e; out.notes.push("Sync completed. The locations file was damaged and skipped."); } }
-      const mergedAreas = D.mergeAreas(state.areas, remoteAreas);
-      if (!D.same(mergedAreas, state.areas)) { const cur = state.area && state.area.id; state.areas = mergedAreas; if (cur) state.area = mergedAreas.find((a) => a.id === cur) || state.area; await saveAreas(); out.changed++; }
-      if (!D.same(mergedAreas, remoteAreas)) await drive.writeDevice("areas.json", stamp(mergedAreas));
+      // Demo data (the Seed data button) stays on this phone only: it never goes to Drive and never comes back from it.
+      const isDemoArea = (x) => !!x && (x.demo || x.id === TN.seed.AREA_ID);
+      const remoteAll = remoteAreas;
+      remoteAreas = remoteAreas.filter((x) => !isDemoArea(x));
+      const realAreas = state.areas.filter((x) => !isDemoArea(x)), demoAreas = state.areas.filter(isDemoArea);
+      const mergedAreas = D.mergeAreas(realAreas, remoteAreas);
+      if (!D.same(mergedAreas, realAreas)) { const cur = state.area && state.area.id; state.areas = [...mergedAreas, ...demoAreas]; if (cur) state.area = state.areas.find((a) => a.id === cur) || state.area; await saveAreas(); out.changed++; }
+      if (!D.same(mergedAreas, remoteAll)) await drive.writeDevice("areas.json", stamp(mergedAreas));
       // Trails: everything on Drive and everything here
-      const local = new Map((await db.all("areacards")).map((c) => [c.key, c]));
+      const demoPrefix = `card_${TN.seed.AREA_ID}_`;
+      const local = new Map((await db.all("areacards")).filter((c) => c.area !== TN.seed.AREA_ID).map((c) => [c.key, c]));
       const nameOf = (c) => `card_${c.key.replace(/[^A-Za-z0-9_-]/g, "_")}.json`;
       const names = new Map();
-      for (const f of files) if (/^card_.+\.json$/.test(f.name)) names.set(f.name, f);
+      for (const f of files) if (/^card_.+\.json$/.test(f.name) && !f.name.startsWith(demoPrefix)) names.set(f.name, f);
       for (const c of local.values()) if (!names.has(nameOf(c))) names.set(nameOf(c), null);
       for (const [name, f] of names) {
         let remote = null;

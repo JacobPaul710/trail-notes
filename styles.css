@@ -752,3 +752,4 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .drive-card .sync-view { display: block; text-align: center; }
 #drawer-signin, #home-link-btn { width: 100%; }
 #new-area small { font-weight: 400; font-size: 13px; opacity: .8; }
+.sync-head[hidden] { display: none; }

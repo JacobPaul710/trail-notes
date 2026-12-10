@@ -329,10 +329,12 @@
     const who = drive.account();
     if (!$("sync-dot").classList.contains("link-dot")) $("sync-dot").replaceWith(Object.assign(el("span", "link-dot"), { id: "sync-dot" }));
     const dot = $("sync-dot");
+    const head = document.querySelector(".sync-head");
+    if (head) head.hidden = !drive.linked();
     const title = $("sync-title");
     const done = all.filter((c) => !!c.updatedAt && isFinished(c)).length;
     if (!drive.linked()) {
-      title.textContent = "No Google account found";
+      title.textContent = "No Google account found.";
       dot.className = "link-dot";
       $("sync-sub").textContent = "";
       btn.textContent = "Sign in";

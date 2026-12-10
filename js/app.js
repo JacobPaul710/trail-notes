@@ -2411,7 +2411,7 @@
     if (text && found) body.append(el("p", "summary-gaps", "Deleting the message keeps the answers it found."));
     const row = el("div", "confirm-row");
     const del = el("button", "btn-warn", "Delete message");
-    const ok = el("button", "btn-primary slim", "OK");
+    const ok = el("button", "btn-primary slim", "Apply");
     del.type = ok.type = "button";
     ok.addEventListener("click", () => { closeSheet(); askForPath(); });
     del.addEventListener("click", async () => {

@@ -2298,6 +2298,12 @@
 
   let processing = null;
 
+  /** 1.25 hours -> "1 hr 15 min" (the time box reads this back the same way). */
+  function hoursText(h) {
+    const mins = Math.round(h * 60), hr = Math.floor(mins / 60), m = mins % 60;
+    return hr && m ? `${hr} hr ${m} min` : hr ? `${hr} hr` : `${m} min`;
+  }
+
   function applyAnswers(card, text) {
     const found = pickAnswers(text);
     let lit = 0, unclear = 0;
@@ -2328,6 +2334,17 @@
       const v = criteria.pavedFromSpeech(text);
       if (v) { card.startPaved = v; setPaved(v); }
     }
+    // Miles and time said out loud go in the two number boxes (only when they are still empty).
+    const lt = TN.parse.parseLengthTime(text);
+    if (!(card.miles > 0) && lt.miles > 0) {
+      card.miles = lt.miles; card.milesText = String(lt.miles); $("lt-miles").value = card.milesText;
+      items.push({ label: "Miles", text: card.milesText }); lit++;
+    }
+    if (!(card.hours > 0) && lt.hours > 0) {
+      card.hours = lt.hours; card.timeText = hoursText(lt.hours); $("lt-time").value = card.timeText;
+      items.push({ label: "Time", text: card.timeText }); lit++;
+    }
+    showLengthTime(card);
     card.said.push({ text, at: Date.now() });
     return { lit, unclear, items };
   }

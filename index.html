@@ -33,7 +33,7 @@
   </div>
   <div class="drawer-section">
     <button type="button" id="hall-open" class="hall-launch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/></svg><span><b>Hall of Scouts</b><small>High scores</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/></svg></button>
-    <button type="button" id="poi-off-btn" class="poi-launch">Create off trail POI</button>
+    <button type="button" id="poi-off-btn" class="poi-launch">Create off-trail POI</button>
   </div>
   <div class="drawer-section">
     <button type="button" id="plan-btn" class="plan-launch">Plan a trip</button>
@@ -73,7 +73,7 @@
   </div>
   <div class="drawer-foot">
     <button type="button" id="newver-btn" class="newver" hidden><span>New version available</span><span>Update now?</span></button>
-    <span class="ver-wrap"><span id="app-version">Trail Notes v0.35.4</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
+    <span class="ver-wrap"><span id="app-version">Trail Notes v0.35.5</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
     <span>© 2026 Jacob Scott. All rights reserved.</span>
     <span class="drawer-note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a></span>
   </div>
@@ -140,6 +140,10 @@
 <section id="view-plan" class="view" hidden>
   <header class="top"><button type="button" id="plan-back" class="back-btn" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Home</span></button></header>
   <div class="page"><div id="plan-body" class="plan-box"></div></div>
+</section>
+<section id="view-poi" class="view" hidden>
+  <header class="top"><button type="button" id="poi-back" class="back-btn" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span></button></header>
+  <div class="page"><div id="poi-body" class="plan-box"></div></div>
 </section>
 <section id="view-nearby" class="view" hidden>
   <header class="top"><button type="button" id="nearby-back" class="back-btn" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Home</span></button></header>

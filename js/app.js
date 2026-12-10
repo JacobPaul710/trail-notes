@@ -174,7 +174,7 @@
 
   function show(view) {
     state.view = view;
-    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby"]) $(`view-${v}`).hidden = v !== view;
+    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby", "poi"]) $(`view-${v}`).hidden = v !== view;
     window.scrollTo(0, 0);
   }
 
@@ -2814,9 +2814,11 @@
     openSheet("Add POIs", body);
   }
 
-  /** A POI made away from any trail (menu > Create off trail POI). Saved on the phone: type, name, short description. */
+  /** A POI made away from any trail (menu > Create off-trail POI). Its own screen. Saved on the phone: type, name, short description. */
   function createOffTrailPoi() {
-    const body = el("div", "sheet-body");
+    const body = $("poi-body");
+    body.replaceChildren();
+    const h = el("h2", "", "Create off-trail POI");
     const typeLab = el("label", "small-label", "Type");
     const sel = el("select");
     sel.id = "otp-type";
@@ -2828,13 +2830,14 @@
     const nameLab = el("label", "small-label", "Name");
     const name = el("input"); name.type = "text"; name.id = "otp-name"; name.autocomplete = "off"; nameLab.htmlFor = "otp-name";
     const descLab = el("label", "small-label", "Brief description");
-    const desc = el("textarea"); desc.rows = 3; desc.id = "otp-desc"; descLab.htmlFor = "otp-desc";
-    const save = el("button", "btn-primary slim", "Save");
+    const desc = el("textarea"); desc.rows = 4; desc.id = "otp-desc"; descLab.htmlFor = "otp-desc";
+    const save = el("button", "btn-primary", "Save");
     save.type = "button";
     save.disabled = true;
     const ready = () => { save.disabled = !sel.value || !name.value.trim(); };
     sel.addEventListener("change", ready);
     name.addEventListener("input", ready);
+    const home = () => { show("areas"); setDrawer(true); };   // OK returns to the menu, where you started
     save.addEventListener("click", async () => {
       save.disabled = true;
       try {
@@ -2843,15 +2846,14 @@
         await db.put("kv", list, "offpois");
       } catch (e) {
         TN.errlog.add("offtrail-poi", e);
-        closeSheet();
-        notice("Save failed", "Device storage is full.");
+        notice("Save failed", "Device storage is full.", null, () => { save.disabled = false; });
         return;
       }
-      closeSheet();
-      notice("POI created", "POI successfully created and saved locally. Grab some photos.");   // OK returns to the menu, where you started
+      notice("POI created", "POI successfully created and saved locally. Grab some photos.", null, home);
     });
-    body.append(typeLab, sel, nameLab, name, descLab, desc, save);
-    openSheet("Create off trail POI", body);
+    body.append(h, typeLab, sel, nameLab, name, descLab, desc, save);
+    setDrawer(false);
+    show("poi");
   }
 
   // ---------- the pop-up sheet ----------
@@ -3310,6 +3312,7 @@
     document.addEventListener("tn-drawer-open", showZoneBtn);
     showZoneBtn();
     $("poi-off-btn").addEventListener("click", createOffTrailPoi);
+    $("poi-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     $("hall-open").addEventListener("click", () => { hall.inProfile = false; $("hall-back").querySelector("span").textContent = "Home"; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
     $("hall-back").addEventListener("click", () => { if (hall.inProfile) hallBoard(); else show("areas"); });   // from a profile, Back returns to the board
     $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); toast("Signed out of Google."); });

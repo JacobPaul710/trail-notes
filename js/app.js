@@ -362,9 +362,62 @@
 
   // ---------- Hall of Scouts (team leaderboard) ----------
   const hall = { tab: "longest", scouts: [], mine: null, open: null };
-  const HALL_THEMES = [["mmorpg", "MMORPG"], ["trail", "Oregon Trail"], ["arcade", "Arcade"]];
+  const HALL_THEMES = [["mmorpg", "MMORPG"], ["trail", "Oregon Trail"], ["arcade", "Arcade"], ["custom", "Custom"]];
+  window.TN = window.TN || {}; TN.hallEditor = () => hallCustomEditor();
+  const HALL_FONTS = [["Courier New", '"Courier New", ui-monospace, monospace'], ["Arcade (bold mono)", 'ui-monospace, "SF Mono", Menlo, monospace'], ["Clean sans", 'system-ui, -apple-system, "Segoe UI", sans-serif'], ["Rounded", '"Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif'], ["Serif", 'Georgia, "Times New Roman", serif'], ["Typewriter", '"American Typewriter", "Courier New", monospace'], ["Impact", 'Impact, "Arial Black", sans-serif']];
+  const CUSTOM_DEFAULT = { top: "#1b0b3a", bottom: "#ff5f6d", mid: 60, angle: 180, text: "#ffd1f0", title: "#fff176", rank: "#7df9ff", accent: "#ff71ce", accentText: "#1b0b3a", font: 0, size: 100, border: 3, glow: 14, scan: true, shadow: true };
+  const hallCustom = () => { try { return { ...CUSTOM_DEFAULT, ...(JSON.parse(localStorage.getItem("tn-hall-custom")) || {}) }; } catch (e) { return { ...CUSTOM_DEFAULT }; } };
   const hallTheme = () => { try { const t = localStorage.getItem("tn-hall-theme"); return HALL_THEMES.some(([k]) => k === t) ? t : "mmorpg"; } catch (e) { return "mmorpg"; } };
-  const applyHallTheme = () => { $("view-hall").dataset.theme = hallTheme(); };
+  const applyHallTheme = () => {
+    const v = $("view-hall"), t = hallTheme();
+    v.dataset.theme = t;
+    const props = ["--bg", "--cbg", "--panel", "--rowa", "--rowb", "--text", "--title", "--rank", "--edge", "--headbg", "--headfg", "--tabbg", "--tabfg", "--tabon", "--tabonfg", "--btnbg", "--btnfg", "--shadow", "--frame", "--glow", "--font", "--hall-size"];
+    for (const p of props) v.style.removeProperty(p);
+    if (t !== "custom") return;
+    const c = hallCustom(), set = (k, val) => v.style.setProperty(k, val);
+    set("--bg", c.top); set("--cbg", `linear-gradient(${c.angle}deg, ${c.top}, color-mix(in srgb, ${c.top}, ${c.bottom} 50%) ${c.mid}%, ${c.bottom})`);
+    set("--panel", `color-mix(in srgb, ${c.top} 70%, transparent)`);
+    set("--rowa", `color-mix(in srgb, ${c.accent} 12%, transparent)`); set("--rowb", `color-mix(in srgb, ${c.rank} 10%, transparent)`);
+    set("--text", c.text); set("--title", c.title); set("--rank", c.rank); set("--edge", c.accent);
+    set("--headbg", c.accent); set("--headfg", c.accentText); set("--tabbg", "transparent"); set("--tabfg", c.text);
+    set("--tabon", c.rank); set("--tabonfg", c.accentText); set("--btnbg", c.accent); set("--btnfg", c.accentText);
+    set("--shadow", c.shadow ? "0 0 6px currentColor" : "none"); set("--frame", `${c.border}px solid ${c.accent}`);
+    set("--glow", c.glow ? `0 0 ${c.glow}px color-mix(in srgb, ${c.accent} 60%, transparent)` : "none");
+    set("--font", (HALL_FONTS[c.font] || HALL_FONTS[0])[1]); set("--hall-size", String(c.size / 100));
+    v.dataset.scan = c.scan ? "1" : "0";
+  };
+  /** The custom theme editor: every change shows live behind the sheet, and is kept on this phone. */
+  function hallCustomEditor() {
+    const c = hallCustom();
+    try { localStorage.setItem("tn-hall-theme", "custom"); } catch (e) { /* ignore */ }
+    const save = () => { try { localStorage.setItem("tn-hall-custom", JSON.stringify(c)); } catch (e) { /* ignore */ } applyHallTheme(); };
+    const body = el("div", "custom-editor");
+    const row = (label, input) => { const r = el("label", "ce-row"); r.append(el("span", "", label), input); body.append(r); return input; };
+    const color = (label, key) => { const i = el("input"); i.type = "color"; i.value = c[key]; i.addEventListener("input", () => { c[key] = i.value; save(); }); return row(label, i); };
+    const slider = (label, key, min, max, unit) => {
+      const wrap = el("span", "ce-slide"); const i = el("input"); i.type = "range"; i.min = min; i.max = max; i.value = c[key];
+      const out = el("output", "", `${c[key]}${unit}`);
+      i.addEventListener("input", () => { c[key] = Number(i.value); out.textContent = `${i.value}${unit}`; save(); });
+      wrap.append(i, out); return row(label, wrap);
+    };
+    const toggle = (label, key) => { const i = el("input"); i.type = "checkbox"; i.checked = !!c[key]; i.addEventListener("change", () => { c[key] = i.checked; save(); }); return row(label, i); };
+    body.append(el("p", "ce-head", "Colors"));
+    color("Background top", "top"); color("Background bottom", "bottom"); color("Text", "text"); color("Title", "title"); color("Numbers & highlight", "rank"); color("Borders & buttons", "accent"); color("Text on buttons", "accentText");
+    body.append(el("p", "ce-head", "Gradient"));
+    slider("Angle", "angle", 0, 360, "°"); slider("Blend point", "mid", 0, 100, "%");
+    body.append(el("p", "ce-head", "Style"));
+    const f = el("select"); HALL_FONTS.forEach(([n], i) => { const o = el("option", "", n); o.value = i; f.append(o); }); f.value = c.font;
+    f.addEventListener("change", () => { c.font = Number(f.value); save(); }); row("Font", f);
+    slider("Text size", "size", 80, 130, "%"); slider("Border thickness", "border", 0, 8, "px"); slider("Glow", "glow", 0, 40, "px");
+    toggle("Scan lines", "scan"); toggle("Text glow", "shadow");
+    const reset = el("button", "btn-ghost slim", "Reset to Arcade colors"); reset.type = "button";
+    reset.addEventListener("click", () => { Object.assign(c, CUSTOM_DEFAULT); save(); closeSheet(); hallCustomEditor(); });
+    const done = el("button", "btn-primary slim", "Done"); done.type = "button";
+    done.addEventListener("click", () => { closeSheet(); hallBoard(); });
+    const r = el("div", "confirm-row"); r.append(reset, done); body.append(r);
+    applyHallTheme();
+    openSheet("Custom theme", body);
+  }
   function hallThemePicker() {
     const wrap = el("div", "hall-themes");
     const current = HALL_THEMES.find(([k]) => k === hallTheme());
@@ -374,13 +427,10 @@
     if (hall.themeOpen) {
       const list = el("div", "hall-theme-list"); list.setAttribute("role", "radiogroup");
       for (const [k, label] of HALL_THEMES) {
-        const b = el("button", "", label); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(hallTheme() === k));
-        b.addEventListener("click", () => { try { localStorage.setItem("tn-hall-theme", k); } catch (e) { /* ignore */ } hall.themeOpen = false; applyHallTheme(); hallBoard(); });
+        const b = el("button", "", k === "custom" ? "Custom…" : label); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(hallTheme() === k));
+        b.addEventListener("click", () => { hall.themeOpen = false; if (k === "custom") { hallCustomEditor(); return; } try { localStorage.setItem("tn-hall-theme", k); } catch (e) { /* ignore */ } applyHallTheme(); hallBoard(); });
         list.append(b);
       }
-      const custom = el("button", "", "Custom"); custom.type = "button"; custom.setAttribute("role", "radio"); custom.setAttribute("aria-checked", "false");
-      custom.addEventListener("click", () => notice("Custom theme", "Custom themes are under development."));
-      list.append(custom);
       wrap.append(list);
     }
     return wrap;

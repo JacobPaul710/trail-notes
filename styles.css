@@ -667,3 +667,15 @@ select.vehicle-warn { border: 2px solid var(--zone-c); background: color-mix(in 
 .vehicle-hint { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--zone-c); }
 #vehicle-change { margin-top: 8px; }
 #area-vehicle:disabled { opacity: 1; }
+
+/* Hall of Scouts: custom theme */
+.hall[data-theme="custom"] .hall-scroll { background: var(--cbg); zoom: var(--hall-size, 1); }
+.hall[data-theme="custom"][data-scan="1"] .hall-scroll::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: repeating-linear-gradient(rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px); }
+.custom-editor { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow-y: auto; }
+.ce-head { margin: 6px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ce-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+.ce-row input[type="color"] { width: 52px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
+.ce-slide { display: flex; align-items: center; gap: 8px; flex: 1; max-width: 60%; }
+.ce-slide input { flex: 1; min-width: 0; }
+.ce-slide output { min-width: 44px; text-align: right; font-size: 13px; color: var(--muted); }
+.ce-row select { font-size: 15px; padding: 6px; max-width: 60%; }

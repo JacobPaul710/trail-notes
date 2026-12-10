@@ -203,14 +203,24 @@
   // ---------- Home: your areas ----------
 
   // A message that stays until you tap OK (instead of vanishing on a timer).
+  // A pop-up with only an OK button. If one is already up, the next one waits its turn, so nothing
+  // ever replaces a pop-up before OK is pressed.
+  const noticeQueue = [];
   function notice(title, message, extra, onClose) {
+    const up = !$("sheet-wrap").hidden && $("sheet-body").dataset.notice === "1";
+    if (up) { noticeQueue.push([title, message, extra, onClose]); return; }
     const body = el("div");
+    body.dataset.notice = "1";
     if (message) body.append(el("p", "confirm-text", message));
     const row = el("div", "confirm-row");
     if (extra) row.append(extra);
     const ok = el("button", "btn-primary slim", "OK");
     ok.type = "button";
-    ok.addEventListener("click", () => { closeSheet(); if (onClose) onClose(); });
+    ok.addEventListener("click", () => {
+      closeSheet();
+      if (onClose) onClose();
+      if (noticeQueue.length && $("sheet-wrap").hidden) notice(...noticeQueue.shift());
+    });
     row.append(ok);
     body.append(row);
     openSheet(title, body, { noClose: true, center: true });   // centered, and only OK closes it

@@ -747,3 +747,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .sync-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .sync-text { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .sync-bar #sync-btn { min-width: 140px; margin-top: 4px; }
+
+.drive-card .drawer-head { justify-content: flex-start; }
+.drive-card .sync-view { display: block; text-align: center; }
+#drawer-signin, #home-link-btn { width: 100%; }
+#new-area small { font-weight: 400; font-size: 13px; opacity: .8; }

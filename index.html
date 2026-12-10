@@ -45,7 +45,7 @@
     <span class="drawer-head"><span id="drawer-dot" class="link-dot idle" aria-hidden="true"></span><svg class="svc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3h7L22 14.5l-3.5 6h-13L2 14.5z"/><path d="M8.5 3l7 12M15.5 3l-7 12M2 14.5h14"/></svg><span class="drawer-label">Google Drive</span></span>
     <span id="drawer-google" class="drawer-note">Not signed in.</span>
     <a id="sync-view" class="sync-view" href="#" target="_blank" rel="noopener" hidden>View in Drive</a>
-    <button type="button" id="drawer-signin" class="drawer-btn" hidden>Sign in with Google</button>
+    <button type="button" id="drawer-signin" class="plan-launch" hidden>Sign in</button>
     <button type="button" id="drawer-signout" class="drawer-btn" hidden>Sign out</button>
   </div>
   <div class="drawer-section drive-card drawer-trail-list">
@@ -54,11 +54,11 @@
         <div class="panel-row">
           <span class="link-dot idle" role="img" aria-label="Not linked yet" title="Not linked yet"></span>
           <svg class="panel-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg>
-          <div class="panel-text"><strong>Trail List</strong><span>Link your trail sheet to generate locations.</span></div>
+          <div class="panel-text"><strong>Trail List</strong><span>Link your trail sheet<br>to generate locations.</span></div>
         </div>
         <input id="home-link" type="text" inputmode="url" autocomplete="off" aria-label="Trail sheet link" placeholder="https://docs.google.com/spreadsheets/d/…">
         <span id="home-link-status" class="paste-status" aria-live="polite"></span>
-        <button type="button" id="home-link-btn" class="btn-ghost">Link sheet</button>
+        <button type="button" id="home-link-btn" class="plan-launch">Link sheet</button>
       </div>
       <div id="sheet-linked" hidden>
         <div class="sheet-head">
@@ -70,7 +70,7 @@
         <button type="button" id="home-new-sheet" class="btn-ghost slim wide">Link new sheet</button>
       </div>
     </section>
-    <button type="button" id="new-area" class="drawer-btn center">Paste a trail list (offline option)</button>
+    <button type="button" id="new-area" class="drawer-btn center">Paste a trail list<br><small>(offline option)</small></button>
   </div>
   <div class="drawer-section drive-card">
     <span class="drawer-label">Speech model</span>
@@ -99,7 +99,7 @@
   </div>
   <div class="drawer-foot">
     <button type="button" id="newver-btn" class="newver" hidden><span>New version available</span><span>Update now?</span></button>
-    <span class="ver-wrap"><span id="app-version">Trail Notes v0.65.0</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
+    <span class="ver-wrap"><span id="app-version">Trail Notes v0.65.1</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
     <span>© 2026–2027 Jacob Scott<br>All rights reserved.</span>
     <span class="drawer-note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a></span>
   </div>

@@ -708,7 +708,7 @@
 
   async function renderManager() {
     show("manager");
-    const mb = $("manager-back"); mb.querySelector("span").textContent = "Home"; delete mb.dataset.to;
+    const mb = $("manager-back"); mb.querySelector("span").textContent = "Back"; delete mb.dataset.to;
     if (!isManager()) { planMsg("manager", "This screen is for managers."); return; }
     planMsg("manager", "Loading…");
     if (!(await planReady("manager"))) return;
@@ -3434,8 +3434,8 @@
     $("zone-btn").addEventListener("click", () => { setDrawer(false); renderManager(); });
     $("nearby-btn").addEventListener("click", () => { setDrawer(false); renderNearby(); });
     $("nearby-back").addEventListener("click", () => show("areas"));
-    $("plan-back").addEventListener("click", () => show("areas"));
-    $("manager-back").addEventListener("click", () => { if ($("manager-back").dataset.to === "scout") renderManager(); else show("areas"); });
+    $("plan-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
+    $("manager-back").addEventListener("click", () => { if ($("manager-back").dataset.to === "scout") renderManager(); else { show("areas"); setDrawer(true); } });
     const showZoneBtn = () => { $("zone-btn").hidden = !isManager(); $("nearby-btn").hidden = isManager(); };
     document.addEventListener("tn-drawer-open", showZoneBtn);
     showZoneBtn();

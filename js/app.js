@@ -269,6 +269,51 @@
     };
   }
 
+  // ---- POI files: one small text file per POI, in "Trail Notes / POIs / <day>" ----
+  const dayName = (ms) => { const d = new Date(ms), t = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${t(d.getMonth() + 1)}-${t(d.getDate())}`; };
+  const usDate = (ms) => { const d = new Date(ms), t = (n) => String(n).padStart(2, "0"); return `${t(d.getMonth() + 1)}-${t(d.getDate())}-${d.getFullYear()}`; };
+  /** Every POI on the phone with its file name worked out (repeat names get 2, 3…, in the order they were made, per day), so a re-sync rewrites the same files. */
+  window.TN = window.TN || {}; TN.poiFiles = () => allPoiFiles();
+  async function allPoiFiles() {
+    const rows = [];
+    for (const c of await db.all("areacards")) {
+      if (!isFinished(c)) continue;
+      const area = state.areas.find((x) => x.id === c.area) || { name: c.area || "" };
+      (c.pois || []).forEach((p, i) => rows.push({ key: `${c.area}#${c.number}#${i}`, cardKey: `${c.area}#${c.number}`, at: p.at || c.finishedAt || 0, type: p.type, name: p.note || "", trail: c.name || `Trail ${c.number}`, zone: area.name || "" }));
+    }
+    for (const p of (await db.get("kv", "offpois")) || []) rows.push({ key: `off#${p.id}`, off: p, at: p.at || Number(p.id) || 0, type: p.type, name: p.name || "", desc: p.desc || "", coords: p.coords, trail: "", zone: "" });
+    rows.sort((x, y) => x.at - y.at || String(x.key).localeCompare(String(y.key)));
+    const seen = new Map();
+    for (const r of rows) {
+      r.day = dayName(r.at);
+      const base = (r.name || r.type || "POI").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() || "POI";
+      const k = `${r.day}|${base.toLowerCase()}`;
+      const n = (seen.get(k) || 0) + 1; seen.set(k, n);
+      r.file = `${n > 1 ? `${base} ${n}` : base}.txt`;
+      r.text = [
+        `POI: ${r.name || r.type}`, `Type: ${r.type}`, r.name ? `Name: ${r.name}` : "Name: (none)", ...(r.desc ? [`Description: ${r.desc}`] : []),
+        `Date: ${usDate(r.at)}`, `Coordinates: ${r.coords ? `${r.coords.lat}, ${r.coords.lon}` : "not recorded"}`,
+        `Found on trail: ${r.off ? "none (off-trail)" : r.trail}`, `Zone: ${r.off ? "none (off-trail)" : r.zone}`, "",
+      ].join("\n");
+    }
+    return rows;
+  }
+  /** Sends the POI files for the trails just synced, plus any off-trail POIs not sent yet. Never blocks the trail sync. Returns how many went. */
+  async function syncPoiFiles(sentCards) {
+    try {
+      const keys = new Set((sentCards || []).map((c) => `${c.area}#${c.number}`));
+      const rows = (await allPoiFiles()).filter((r) => r.off ? !r.off.syncedAt : keys.has(r.cardKey));
+      if (!rows.length) return 0;
+      const res = await drive.uploadPoiFiles(rows.map((r) => ({ day: r.day, name: r.file, text: r.text })));
+      const bad = new Set(res.failed.map((f) => `${f.day}|${f.name}`));
+      const sent = new Set(rows.filter((r) => !bad.has(`${r.day}|${r.file}`)).map((r) => r.key));
+      const off = ((await db.get("kv", "offpois")) || []).map((p) => (sent.has(`off#${p.id}`) ? { ...p, syncedAt: Date.now() } : p));
+      await db.put("kv", off, "offpois");
+      if (res.failed.length) TN.errlog.add("poi-files", res.error || new Error(`${res.failed.length} POI files not sent`));
+      return res.sent;
+    } catch (e) { TN.errlog.add("poi-files", e); return 0; }
+  }
+
   const isWaiting = (c) => !!c.updatedAt && isFinished(c) && (!c.syncedAt || c.updatedAt > c.syncedAt);   // only trails you've finished (completed or marked not completed) go to Drive
 
   async function renderSync(all) {
@@ -1004,6 +1049,11 @@
     const all = await db.all("areacards");
     const todo = all.filter(isWaiting);
     if (!todo.length) {
+      const offWaiting = ((await db.get("kv", "offpois")) || []).some((p) => !p.syncedAt);
+      if (offWaiting) {
+        const n = await syncPoiFiles([]);
+        if (n) { boardPush().catch(() => {}); await renderSync(all); if (!quiet) notice("Synced", `Sent ${n} off-trail POI ${n === 1 ? "file" : "files"} to your Google Drive.`, driveLink("Open in Drive")); return; }
+      }
       boardPush().catch(() => {});
       await renderSync(all);
       if (tapped) notice("Nothing to send", all.some((c) => c.syncedAt) ? "Everything is already in your Drive." : "Nothing to send yet. Trails go to Drive once you've finished them.");
@@ -1025,6 +1075,7 @@
         await db.put("areacards", { ...c, syncedAt: Date.now() });   // keeps updatedAt, so it isn't "waiting" any more
       });
       await db.put("kv", Date.now(), "lastSync");
+      await syncPoiFiles(files.map((f) => f.card));
       let sheetNote = "";
       sheetProblem = "";
       try { sheetNote = await markTrackedOnSheets(files.map((f) => f.card)); } catch (e) { sheetNote = ""; sheetProblem = "Please submit a bug report."; }

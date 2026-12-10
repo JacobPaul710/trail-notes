@@ -169,13 +169,13 @@
     return id;
   }
 
-  async function putFile(folder, name, json) {
+  async function putFile(folder, name, json, mime = "application/json") {
     const q = `name='${esc(name)}' and '${folder}' in parents and trashed=false`;
     const found = await call(`${API}?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`);
     const existing = found.files && found.files[0] && found.files[0].id;
     const boundary = "tn" + Math.random().toString(36).slice(2);
-    const meta = existing ? { name } : { name, parents: [folder], mimeType: "application/json" };
-    const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${json}\r\n--${boundary}--`;
+    const meta = existing ? { name } : { name, parents: [folder], mimeType: mime };
+    const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n${json}\r\n--${boundary}--`;
     await call(`${UP}${existing ? `/${existing}` : ""}?uploadType=multipart&fields=id`, {
       method: existing ? "PATCH" : "POST",
       headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
@@ -219,6 +219,26 @@
         onEach && onEach(i);
       } catch (e) {
         if (STOPS.includes(e.code)) { out.stopped = e; out.failed.push(...items.slice(i)); break; }   // the connection or sign-in is gone: stop here, keep what was sent
+        out.failed.push(it);
+      }
+    }
+    return out;
+  }
+
+  /** One text file per POI, in "Trail Notes / POIs / <day>", next to "POI photos". items = [{ day: "2026-06-21", name: "Water crossing 2.txt", text }]. Returns { sent, failed }. */
+  async function uploadPoiFiles(items, onEach) {
+    const out = { sent: 0, failed: [] };
+    let top = null; const days = new Map();
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      try {
+        if (!top) top = await subfolder(await folderId(), "POIs");
+        if (!days.has(it.day)) days.set(it.day, await subfolder(top, it.day));
+        await putFile(days.get(it.day), it.name, it.text, "text/plain");
+        out.sent++;
+        onEach && onEach(i);
+      } catch (e) {
+        if (e && ["AUTH", "OFFLINE", "BUSY", "DOWN", "TIMEOUT", "DRIVE_FULL"].includes(e.code)) { out.failed.push(...items.slice(i)); out.error = e; break; }
         out.failed.push(it);
       }
     }
@@ -311,5 +331,5 @@
     }
   }
 
-  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, explain, listDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
+  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, uploadPoiFiles, explain, listDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
 })(self);

@@ -74,7 +74,7 @@
   </div>
   <div class="drawer-foot">
     <button type="button" id="newver-btn" class="newver" hidden><span>New version available</span><span>Update now?</span></button>
-    <span class="ver-wrap"><span id="app-version">Trail Notes v0.48.0</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
+    <span class="ver-wrap"><span id="app-version">Trail Notes v0.48.1</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
     <span>© 2026 Jacob Scott. All rights reserved.</span>
     <span class="drawer-note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a></span>
   </div>
@@ -308,15 +308,15 @@
       <div id="restr" class="bubbles" role="group" aria-label="Seasonal or legal restrictions"></div>
     </section>
 
-    <section class="panel curator-panel">
-      <label class="check-row"><input type="checkbox" id="curator-on"> <span>Note for the data curating team</span></label>
-      <textarea id="curator-text" rows="2" hidden placeholder="e.g. GPX files need stitching to be added to G drive (the keyboard's mic works here)"></textarea>
-    </section>
-
     <section>
       <div class="section-head"><span>Trail summary</span></div>
       <div id="summary" class="panel summary-box" aria-live="polite"></div>
       <span id="summary-gaps" class="summary-gaps"></span>
+    </section>
+
+    <section class="panel curator-panel">
+      <label class="check-row"><input type="checkbox" id="curator-on"> <span>Note for the data curating team</span></label>
+      <textarea id="curator-text" rows="2" hidden placeholder="e.g. GPX files need stitching to be added to G drive (the keyboard's mic works here)"></textarea>
     </section>
 
     <section class="curator-panel">

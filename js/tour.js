@@ -78,7 +78,8 @@
       if (g) { g.classList.add("tour-glow"); glowing = g; }
       head.textContent = s.title; body.textContent = s.text;
       dots.textContent = "";
-      steps.forEach((_, k) => { const d = make("button", k === i ? "tour-dot on" : "tour-dot"); d.type = "button"; d.setAttribute("aria-label", `Step ${k + 1} of ${steps.length}`); d.addEventListener("click", () => { if (!busy && k !== i) { i = k; show(); } }); dots.append(d); });
+      if (steps.length > 8) { dots.append(make("span", "tour-count", `${i + 1} of ${steps.length}`)); }   // too many for dots
+      else steps.forEach((_, k) => { const d = make("button", k === i ? "tour-dot on" : "tour-dot"); d.type = "button"; d.setAttribute("aria-label", `Step ${k + 1} of ${steps.length}`); d.addEventListener("click", () => { if (!busy && k !== i) { i = k; show(); } }); dots.append(d); });
       next.textContent = i === steps.length - 1 ? "Done" : "Next";
       card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
       place();
@@ -104,7 +105,7 @@
     for (const t of ["The menu features", "How to complete a trail", "How to sync your data"]) list.append(make("div", "tw-item", t));
     const go = make("button", "tw-start", "Start"); go.type = "button";
     const skip = make("button", "tw-skip", "Skip for now"); skip.type = "button";
-    wrap.append(logo, make("h2", "tw-title", "Welcome to Trail Notes"), make("p", "tw-sub", "Learn Trail Notes in 7 steps"), make("p", "tw-learn", "Here's what we'll learn"), list, go, skip);
+    wrap.append(logo, make("h2", "tw-title", "Welcome to Trail Notes"), make("p", "tw-sub", "Learn Trail Notes in 3 sections"), make("p", "tw-learn", "Here's what we'll learn"), list, go, skip);
     document.body.append(wrap);
     const close = () => { wrap.remove(); running = false; };
     go.addEventListener("click", () => { close(); onStart && onStart(); });

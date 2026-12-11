@@ -858,3 +858,4 @@ html.drawer-open, html.drawer-open body { overflow: hidden; overscroll-behavior:
 .faq-item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 8px; padding: 0 14px; text-align: left; }
 .faq-item summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; font-size: 15px; cursor: pointer; }
 .faq-item p { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: var(--text); }
+.tour-count { font-size: 13px; color: #666; padding: 0 6px; white-space: nowrap; }

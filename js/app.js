@@ -3713,19 +3713,54 @@
     // Guided tour: runs once on first launch; "Show tutorial" in the menu replays it.
     const tourSteps = () => {
       const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-      const home = async () => { setDrawer(false); if (state.view !== "areas") show("areas"); await pause(150); };
-      const menu = async () => { setDrawer(true); await pause(350); };
+      const goHome = async () => {   // back to Home from wherever the tour is (the trail card or a location)
+        setDrawer(false);
+        if (state.view === "card") { $("card-back").click(); await pause(250); }
+        if (state.view === "area") { $("area-back").click(); await pause(250); }
+        if (state.view !== "areas") show("areas");
+        await pause(150);
+      };
+      const menu = async () => { if (state.view !== "areas") await goHome(); setDrawer(true); await pause(350); };
+      const home = goHome;
+      const firstArea = () => state.areas.find((a) => a.trails && a.trails.length);
+      const inArea = async () => {   // the first location with trails
+        setDrawer(false);
+        if (state.view === "card") { $("card-back").click(); await pause(250); }
+        const a = firstArea();
+        if (a && !(state.view === "area" && state.area && state.area.id === a.id)) { await openArea(a.id); await pause(250); }
+      };
+      const inTrail = async () => {   // the first trail of that location
+        setDrawer(false);
+        if (state.view === "card") return;
+        const a = firstArea();
+        if (!a) return;
+        if (!(state.view === "area" && state.area && state.area.id === a.id)) { await openArea(a.id); await pause(250); }
+        await openCard(a.trails[0].number); await pause(300);
+      };
+      const first = (sel) => () => document.querySelector(sel);
       return [
         { el: () => document.querySelector("#view-areas .menu-btn"), title: "Your menu", text: "Open it to reach Hall of Scouts, Plan a trip, Nearby scouts, Zone control and more.", before: home },
         { el: () => $("hall-open"), title: "Hall of Scouts", text: "See how you rank among other scouts on your team.", before: menu },
         { el: () => $("plan-btn"), title: "Plan a trip", text: "Enter your zip code and available time to work, to be assigned a zone by your manager.", before: menu },
-        { el: () => $("report-btn"), title: "Report bug", text: "Something not working? Tell us here.", before: menu },
         { el: () => document.querySelector(".drive-card"), title: "Google Drive", text: "Your Google account and a link to your Drive folder.", before: menu },
-        { el: () => $("locations-panel"), title: "Complete a trail", text: "Tap a location to see its trails and start one.", before: home },
-        { el: () => document.querySelector(".sync-bar"), also: () => $("sync-btn"), title: "Sync your data", text: "Finished trails go to your Google Drive when you tap Sync.", before: home },
+        { el: () => document.querySelector(".drawer-trail-list"), title: "Your trail list", text: "Paste the link to your trail list here to load them into the app.", before: menu },
+        { el: () => $("locations-panel"), title: "Let's start a trail", text: "Tap a location to see its trails and start one.", before: home },
+        { el: () => $("card-list"), title: "Your list of trails", text: "Tapping a trail will open it to begin.", before: inArea },
+        { el: first("#view-area .area-desc-panel"), title: "Area description", text: "Describe the environment your trails travel through. This will be applied to all of your trails.", before: inArea },
+        { el: () => $("vehicle-panel"), title: "Vehicle", text: "Select your mode of transportation. This is used for all of the trails in this location.", before: inArea },
+        { el: () => $("add-trails"), title: "Add trails", text: "Use this to add trails you discover in the field.", before: inArea },
+        { el: () => $("card-list").firstElementChild, title: "Open a trail", text: "Tap the trail to open it.", before: inArea },
+        { el: first(".marker-row"), title: "Begin your trail", text: "Use the marker photo to begin your trail.", before: inTrail },
+        { el: () => $("timing-panel"), title: "Or use the timer", text: "Or use the timer to begin your trail.", before: inTrail },
+        { el: () => $("mic-btn"), title: "Answer by voice", text: "Use the microphone to answer the criteria. This is required.", before: inTrail },
+        { el: () => $("poi-add").closest("section"), title: "POIs", text: "Add your POIs here.", before: inTrail },
+        { el: first(".curator-panel"), title: "Note to the data curation team", text: "This note is directed to the data curation team, for special instructions.", before: inTrail },
+        { el: () => $("complete-btn"), title: "Completed", text: "Tap Completed when you have finished the trail.", before: inTrail },
+        { el: () => $("abandon-btn"), title: "Not completed", text: "Tap Not completed if you could not finish the trail. It is still recorded and synced.", before: inTrail },
+        { el: () => document.querySelector(".sync-bar"), also: () => $("sync-btn"), title: "Sync your data", text: "Sync your finished trails frequently, daily or weekly, to your Google Drive when you have a stable connection.", before: home },
       ];
     };
-    const tourDone = () => { setDrawer(false); try { localStorage.setItem("tn-tour-done", "1"); } catch (e) { /* ignore */ } };
+    const tourDone = async () => { try { localStorage.setItem("tn-tour-done", "1"); } catch (e) { /* ignore */ } setDrawer(false); if (state.view === "card") { $("card-back").click(); await new Promise((r) => setTimeout(r, 250)); } if (state.view === "area") $("area-back").click(); };
     const runTour = () => TN.tour.welcome(() => TN.tour.start(tourSteps(), tourDone), tourDone);
     let tourSeen = false; try { tourSeen = localStorage.getItem("tn-tour-done") === "1"; } catch (e) { /* ignore */ }
     if (!tourSeen) setTimeout(() => { if (state.view === "areas" && $("sheet-wrap").hidden && !TN.tour.running()) runTour(); }, 1500);

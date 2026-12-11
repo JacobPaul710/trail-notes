@@ -810,3 +810,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 @keyframes rank-flip { from { transform: rotateY(-720deg) scale(.6); } to { transform: none; } }
 @keyframes rank-pulse { from { transform: scale(1); opacity: .8; } to { transform: scale(1.3); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rank-medal, .rank-ring { animation: none; } }
+
+/* Google Drive links on the Home card (replaces the side-menu card) */
+.sync-links { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 10px; text-align: center; }
+.sync-acct { font-size: 12px; color: var(--muted); }
+.sync-links .sync-view { display: block; }
+/* tappable gaps in the summary */
+.summary-box mark.gap { cursor: pointer; }
+.gap-flash { animation: gapflash 1.4s ease; border-radius: 8px; }
+@keyframes gapflash { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }

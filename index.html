@@ -32,7 +32,7 @@
     <span class="brand-name">Trail Notes</span>
   </div>
   <div class="drawer-section">
-    <button type="button" id="hall-open" class="hall-launch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/></svg><span><b>Hall of Scouts</b><small>High scores</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/></svg></button>
+    <button type="button" id="hall-open" class="hall-launch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/></svg><span><b>Hall of Scouts</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/></svg></button>
     <button type="button" id="poi-off-btn" class="poi-launch">Create off-trail POI</button>
   </div>
   <div class="drawer-section">
@@ -40,13 +40,6 @@
     <button type="button" id="nearby-btn" class="zone-launch" hidden>Nearby scouts</button>
     <button type="button" id="zone-btn" class="zone-launch" hidden>Zone control</button>
     <button type="button" id="report-btn" class="bug-btn">Report bug</button>
-  </div>
-  <div class="drawer-section drive-card">
-    <span class="drawer-head"><span id="drawer-dot" class="link-dot idle" aria-hidden="true"></span><svg class="svc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3h7L22 14.5l-3.5 6h-13L2 14.5z"/><path d="M8.5 3l7 12M15.5 3l-7 12M2 14.5h14"/></svg><span class="drawer-label">Google Drive</span></span>
-    <span id="drawer-google" class="drawer-note">Not signed in.</span>
-    <a id="sync-view" class="sync-view" href="#" target="_blank" rel="noopener" hidden>View in Drive</a>
-    <button type="button" id="drawer-signin" class="plan-launch" hidden>Sign in</button>
-    <button type="button" id="drawer-signout" class="drawer-btn" hidden>Sign out</button>
   </div>
   <div class="drawer-section drive-card drawer-trail-list">
     <section id="sheet-panel" class="panel">
@@ -92,7 +85,7 @@
   </div>
   <div class="drawer-foot">
     <button type="button" id="newver-btn" class="newver" hidden><span>New version available</span><span>Update now?</span></button>
-    <span class="ver-wrap"><span id="app-version">Trail Notes v0.70.2</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
+    <span class="ver-wrap"><span id="app-version">Trail Notes v0.71.0</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
     <span>© 2026–2027 Jacob Scott<br>All rights reserved.</span>
     <span class="drawer-note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a></span>
   </div>
@@ -120,6 +113,11 @@
       <div class="sync-text"><strong id="sync-title"></strong><span id="sync-sub"></span></div>
       <div id="sync-progress" class="sync-progress" hidden><i></i></div>
       <button type="button" id="sync-btn" class="btn-ghost">Sign in</button>
+      <div id="sync-links" class="sync-links" hidden>
+        <span id="sync-acct" class="sync-acct"></span>
+        <a id="sync-view" class="sync-view" href="#" target="_blank" rel="noopener" hidden>View in Drive</a>
+        <button type="button" id="sync-signout" class="drawer-btn">Sign out</button>
+      </div>
     </section>
 
   </div>

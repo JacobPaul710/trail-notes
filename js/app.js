@@ -368,20 +368,12 @@
       btn.textContent = "Sync";
       btn.disabled = !on;
     }
-    const dd = $("drawer-dot");
-    if (dd) dd.className = `link-dot ${!drive.linked() ? "idle" : state.syncError ? "bad" : "ok"}`;
     const view = $("sync-view"), vurl = drive.linked() ? drive.folderUrl() : "";
     view.hidden = !vurl;
     if (vurl) view.href = vurl;
-    const g = $("drawer-google");
-    if (g) {
-      g.textContent = "";
-      if (!drive.linked()) g.textContent = "Not signed in.";
-      else if (drive.account()) { g.append(Object.assign(document.createElement("span"), { className: "acct-lead", textContent: "Signed in as" }), Object.assign(document.createElement("strong"), { className: "acct", textContent: (drive.account() || "").replace(/^./, (c) => c.toUpperCase()) })); }
-      else g.textContent = "Signed in.";
-      $("drawer-signout").hidden = !drive.linked();
-      $("drawer-signin").hidden = drive.linked();
-    }
+    const acct = drive.account();
+    $("sync-acct").textContent = acct ? `Signed in as ${acct.replace(/^./, (c) => c.toUpperCase())}` : "Signed in";
+    $("sync-links").hidden = !drive.linked();
   }
 
   /**
@@ -526,16 +518,25 @@
         sessionStorage.setItem("tn-quiet", "1"); sessionStorage.setItem("tn-hall-return", "1");
         return drive.signIn(false, true);
       }
-      return hallMsg("Sign in with Google to join the Hall of Scouts. Your Google account is how you sign in and how you recover your name.", "Sign in with Google", () => { sessionStorage.setItem("tn-hall-return", "1"); drive.signIn(true); });
+      const body = $("hall-body");
+      const go = (intent) => { sessionStorage.setItem("tn-hall-return", "1"); sessionStorage.setItem("tn-hall-intent", intent); drive.signIn(true); };
+      const w = el("div", "hall-msg");
+      for (const [label, intent] of [["View the Hall", "view"], ["Create an account", "create"]]) { const b = el("button", "hall-btn", label); b.type = "button"; b.addEventListener("click", () => go(intent)); w.append(b); }
+      body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", "View the Hall, or create an account to join it. Your Google account is how you sign in and how you recover your name."), w);
+      return;
     }
     hallMsg("Loading…");
     try {
       if (!B.signedIn()) await B.signIn(drive.accessToken());
       const mine = await B.me();
-      if (!mine) return hallPickName();
-      localStorage.setItem("tn-board-name", mine.username);
-      await B.push(mine.username, await myStats());
-      hall.mine = { ...mine, ...(await myStats()) };
+      const intent = sessionStorage.getItem("tn-hall-intent"); sessionStorage.removeItem("tn-hall-intent");
+      if (!mine && intent !== "view") return hallPickName();
+      if (mine) {
+        localStorage.setItem("tn-board-name", mine.username);
+        // Sending your numbers is best effort: if it fails the board still opens (it used to stop everything here).
+        try { await B.push(mine.username, await myStats()); } catch (e) { if (e.code === "AUTH") throw e; TN.errlog && TN.errlog.add("hall-push", e); }
+      }
+      hall.mine = mine ? { ...mine, ...(await myStats()) } : null;
       hall.scouts = (await B.list()).concat(TN.seed.fakeScouts());
       hall.loadedAt = Date.now();
       hall.open = null;
@@ -1105,7 +1106,7 @@
     if (!navigator.onLine) { if (!quiet) notice("Device is offline", "Sync when you have signal."); return; }
     if (!drive.tokenValid()) {
       if (quiet) return;
-      if (tapped && !(await db.all("areacards")).some(isWaiting) && !((await db.get("kv", "offpois")) || []).some((p) => !p.syncedAt)) { await nothingToSync(); return; }   // nothing to upload: no need to renew the sign-in               // never yank you out of the app on its own
+      if (tapped && drive.linked() && !(await db.all("areacards")).some(isWaiting) && !((await db.get("kv", "offpois")) || []).some((p) => !p.syncedAt)) { await nothingToSync(); return; }   // nothing to upload: no need to renew the sign-in               // never yank you out of the app on its own
       if (drive.account() && !sessionStorage.getItem("tn-quiet-sync")) { sessionStorage.setItem("tn-quiet-sync", "1"); drive.signIn(false, true); return; }   // already known: renew quietly, no account page
       sessionStorage.removeItem("tn-quiet-sync");
       drive.signIn(true);              // Google asks once, then sends you straight back and it syncs
@@ -2082,6 +2083,7 @@
       txt.append(el("strong", "", c.label), el("span", "", a ? (a.status === "unclear" ? "Check this" : a.value) : "Not answered"));
       b.append(el("span", "light"), txt);
       b.setAttribute("aria-label", `${c.label}: ${a ? (a.status === "unclear" ? "check this" : a.value) : "not answered"}`);
+      b.dataset.crit = c.id;
       b.addEventListener("click", () => openCriterion(c));
       list.append(b);
     }
@@ -2965,6 +2967,29 @@
     return wrap;
   }
 
+  // A highlighted gap in the summary: tap it to scroll up to the place where that answer goes.
+  const GAP_TARGET = {
+    "direction": "[data-crit=heads]", "forest type": "[data-crit=forest]", "surface": "[data-crit=surface]", "width": "[data-crit=width]",
+    "elevation change": "[data-crit=elevation]", "grade": "[data-crit=grade]", "how it ends": "[data-crit=ends]", "path it connects to": "[data-crit=ends]",
+    "trail type": "[data-crit=type]", "foliage contact": "[data-crit=brush]", "rating": "[data-crit=level]", "obstacles": "[data-crit=obstacles]",
+    "road or trail it starts from": "#start-from", "paved or unpaved": "#start-paved", "area description": "#area-desc",
+  };
+  function gapMark(gap) {
+    const m = el("mark", "gap", gap);
+    m.tabIndex = 0;
+    m.setAttribute("role", "button");
+    const go = () => {
+      const t = document.querySelector(GAP_TARGET[gap] || "#checklist");
+      if (!t) return;
+      t.scrollIntoView({ behavior: "smooth", block: "center" });
+      t.classList.add("gap-flash");
+      setTimeout(() => t.classList.remove("gap-flash"), 1400);
+    };
+    m.addEventListener("click", go);
+    m.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    return m;
+  }
+
   function renderSummary() {
     const card = state.current;
     const paras = TN.summary.build({ ...card, areaText: areaTextFor(card) });
@@ -2973,12 +2998,12 @@
     for (const para of paras) {
       if (!para.length) continue;
       const pEl = el("p");
-      for (const piece of para) pEl.append(piece.gap ? el("mark", "", piece.gap) : piece.curator ? el("strong", "curator-note", piece.text) : document.createTextNode(piece.text));
+      for (const piece of para) pEl.append(piece.gap ? gapMark(piece.gap) : piece.curator ? el("strong", "curator-note", piece.text) : document.createTextNode(piece.text));
       box.append(pEl);
     }
     const missing = TN.summary.gaps(paras);
     $("summary-gaps").textContent = missing.length
-      ? `Highlighted: ${missing.length} missing. Use the microphone or tap a criterion.`
+      ? `Highlighted: ${missing.length} missing. Tap one to jump to it, or use the microphone.`
       : "Complete.";
   }
 
@@ -3537,7 +3562,7 @@
       }
       tweaking = false;
     }).observe(document.body, { childList: true, characterData: true, subtree: true });
-    $("sync-btn").addEventListener("click", () => runSync(false, true));
+    $("sync-btn").addEventListener("click", () => { if (!drive.linked()) { drive.signIn(true); return; } runSync(false, true); });   // signed out: the button only signs in (always lets you pick the account)
     $("area-vehicle").addEventListener("change", async () => {
       if (!state.area) return;
       state.area.vehicle = $("area-vehicle").value;
@@ -3643,7 +3668,6 @@
         { el: () => $("hall-open"), title: "Hall of Scouts", text: "See how you rank among other scouts on your team.", before: menu },
         { el: () => $("plan-btn"), title: "Plan a trip", text: "Enter your zip code and available time to work, to be assigned a zone by your manager.", before: menu },
         { el: () => $("report-btn"), title: "Report bug", text: "Something not working? Tell us here.", before: menu },
-        { el: () => document.querySelector(".drive-card"), title: "Google Drive", text: "Sign in to Google Drive here to sync your completed trails.", before: menu },
       ];
     };
     const runTour = () => TN.tour.start(tourSteps(), () => { setDrawer(false); try { localStorage.setItem("tn-tour-done", "1"); } catch (e) { /* ignore */ } });
@@ -3673,8 +3697,7 @@
     $("poi-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     $("hall-open").addEventListener("click", () => { hall.inProfile = false; $("hall-back").querySelector("span").textContent = "Home"; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
     $("hall-back").addEventListener("click", () => { if (hall.inProfile) hallBoard(); else show("areas"); });   // from a profile, Back returns to the board
-    $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); toast("Signed out of Google."); });
-    $("drawer-signin").addEventListener("click", () => drive.signIn(true));   // always lets you pick the account
+    $("sync-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } await renderSync(); toast("Signed out of Google."); });
     const back = drive.handleReturn();
     if (back === "signed-in") { TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } }
     renderNet();

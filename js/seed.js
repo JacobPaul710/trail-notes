@@ -1,4 +1,4 @@
-// Demo data (temporary): fills Trail Notes with 50 finished Tahoe trails over several days, ready to sync.
+// Demo data (temporary): fills Trail Notes with 6 finished Tahoe trails over two days, ready to sync.
 // Remove this file, its button and its script tag before the scouts get the app.
 (function (root) {
   "use strict";
@@ -14,15 +14,11 @@
     ["MudMaven", 72, 25, 5.1, 8, 20, 16, 5, 133, 7.8], ["CedarCreek", 64, 22, 4.4, 7, 18, 15, 5, 96, 5.1], ["BoulderBen", 51, 19, 6.9, 6, 15, 12, 4, 71, 8.1],
     ["SnowlineSue", 43, 16, 3.3, 6, 13, 11, 4, 88, 4.4], ["TrailTroll", 31, 12, 5.6, 5, 11, 9, 3, 40, 6.7], ["Granite", 22, 9, 4.0, 4, 8, 7, 3, 29, 9.2],
   ];
+  const COUNT = 6;   // finished trails per seed: enough for a demo, quick to sync
   const pick = (arr, i) => arr[i % arr.length];
 
-  // How many trails on each day: random, adds up to 50.
-  function batches() {
-    const out = []; let left = NAMES.length;
-    while (left > 0) { const n = Math.min(left, 5 + Math.floor(Math.random() * 6)); out.push(n); left -= n; }
-    if (out.length > 1 && out[out.length - 1] < 4) { out[out.length - 2] += out.pop(); }
-    return out;
-  }
+  // How many trails on each day: two days, split evenly.
+  function batches() { return [Math.ceil(COUNT / 2), Math.floor(COUNT / 2)]; }
   function workdaysBack(count) {   // most recent working days, oldest first
     const days = []; const d = new Date(); d.setHours(0, 0, 0, 0);
     while (days.length < count) { d.setDate(d.getDate() - 1); if (d.getDay() % 6) days.unshift(new Date(d)); }
@@ -48,9 +44,9 @@
 
   async function seed(db, state) {
     const CRITERIA = root.TN.criteria.CRITERIA;
-    if (state.areas.some((a) => a.id === AREA_ID)) return "Demo data is already in.";
+    await remove(db, state);   // start clean: nothing from an earlier seed stays in the list
     const sizes = batches(), days = workdaysBack(sizes.length);
-    const trails = NAMES.map((name, i) => ({ number: i + 1, name, date: "" }));
+    const trails = NAMES.slice(0, COUNT).map((name, i) => ({ number: i + 1, name, date: "" }));
     let n = 0; const now = Date.now();
     for (let b = 0; b < sizes.length; b++) {
       let clock = new Date(days[b]).setHours(8, 15 + Math.floor(Math.random() * 30), 0, 0);
@@ -77,7 +73,7 @@
     state.areas.push(area);
     await db.put("kv", state.areas, "areas");
     localStorage.setItem("tn-demo", "1");
-    return `Added 50 finished trails over ${sizes.length} days (${sizes.join(", ")}). Ready to sync.`;
+    return `Added ${COUNT} finished trails over ${sizes.length} days (${sizes.join(", ")}). Ready to sync.`;
   }
 
   async function remove(db, state) {

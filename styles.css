@@ -819,3 +819,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .summary-box mark.gap { cursor: pointer; }
 .gap-flash { animation: gapflash 1.4s ease; border-radius: 8px; }
 @keyframes gapflash { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
+
+/* daily total on the Trail completed pop-up */
+.daily-total { font-weight: 700; }
+.daily-total.green { color: var(--green); }
+.daily-total.orange { color: #f0883e; }
+:root[data-mode="day"] .daily-total.orange { color: #d4601a; }
+.daily-total.red { color: var(--red); }
+.daily-warn { margin-top: 6px; }

@@ -213,7 +213,7 @@
     if (up) { noticeQueue.push([title, message, extra, onClose]); return; }
     const body = el("div");
     body.dataset.notice = "1";
-    if (message) body.append(el("p", "confirm-text", message));
+    if (message) body.append(typeof message === "string" ? el("p", "confirm-text", message) : message);   // plain text, or ready-made content
     const row = el("div", "confirm-row");
     if (extra) row.append(extra);
     const ok = el("button", "btn-primary slim", "OK");
@@ -1716,8 +1716,17 @@
     let today = 0;
     for (const c of await db.all("areacards")) if (c.status === "done" && c.finishedAt >= midnight.getTime()) today++;
     if (TN.sounds) TN.sounds.done();
-    notice("Trail completed", `Daily total: ${today} ${today === 1 ? "trail" : "trails"}`, null, leaveToList);
+    dailyNotice(today);
   }
+
+  // The daily total is colored: 1 to 12 green, 13 to 15 orange, over 15 red. From 15 on, a reminder shows in the same pop-up.
+  function dailyNotice(today) {
+    const msg = el("div");
+    msg.append(el("p", `confirm-text daily-total ${today > 15 ? "red" : today > 12 ? "orange" : "green"}`, `Daily total: ${today} ${today === 1 ? "trail" : "trails"}`));
+    if (today >= 15) msg.append(el("p", "confirm-text daily-warn", "Consider taking a break."), el("p", "confirm-text daily-warn", "Verify adequate lighting is available for GoPro photos to avoid rejections."));
+    notice("Trail completed", msg, null, leaveToList);
+  }
+  TN.dailyNotice = dailyNotice;   // test hook
 
   function abandonTrail() {
     const card = state.current;

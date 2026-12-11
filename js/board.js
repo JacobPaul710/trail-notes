@@ -69,8 +69,8 @@
     { id: "tough", label: "Toughest terrain\novercome", field: "avgLevel", unit: "level" },
   ];
   /** Rows for one tab: highest first, ties broken by name, scouts with 0 left out. Adds rank. */
-  function rank(scouts, field) {
-    return (scouts || []).filter((s) => Number(s[field]) > 0)
+  function rank(scouts, field, all) {   // all = also list scouts who have no score yet (zero), at the bottom
+    return (scouts || []).filter((s) => all || Number(s[field]) > 0)
       .sort((a, b) => Number(b[field]) - Number(a[field]) || String(a.username).localeCompare(String(b.username)))
       .map((s, i, arr) => ({ ...s, rank: i > 0 && Number(arr[i - 1][field]) === Number(s[field]) ? null : i + 1 }))
       .map((s, i, arr) => ({ ...s, rank: s.rank || arr[i - 1].rank }));

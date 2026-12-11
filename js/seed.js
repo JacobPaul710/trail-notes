@@ -45,6 +45,9 @@
   async function seed(db, state) {
     const CRITERIA = root.TN.criteria.CRITERIA;
     await remove(db, state);   // start clean: nothing from an earlier seed stays in the list
+    // Demo only: any other location with the same name (a real "CA - Tahoe", say) goes too, trails and all, so there is just one.
+    for (const a of state.areas.filter((x) => x.name === "CA - Tahoe")) for (const c of await db.cardsIn(a.id)) await db.del("areacards", c.key);
+    state.areas = state.areas.filter((x) => x.name !== "CA - Tahoe");
     const sizes = batches(), days = workdaysBack(sizes.length);
     const trails = NAMES.slice(0, COUNT).map((name, i) => ({ number: i + 1, name, date: "" }));
     let n = 0; const now = Date.now();

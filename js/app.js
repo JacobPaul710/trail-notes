@@ -368,12 +368,19 @@
       btn.textContent = "Sync";
       btn.disabled = !on;
     }
+    const dd = $("drawer-dot");
+    if (dd) dd.className = `link-dot ${!drive.linked() ? "idle" : state.syncError ? "bad" : "ok"}`;
     const view = $("sync-view"), vurl = drive.linked() ? drive.folderUrl() : "";
     view.hidden = !vurl;
     if (vurl) view.href = vurl;
-    const acct = drive.account();
-    $("sync-acct").textContent = acct ? `Signed in as ${acct.replace(/^./, (c) => c.toUpperCase())}` : "Signed in";
-    $("sync-links").hidden = !drive.linked();
+    const g = $("drawer-google");
+    if (g) {
+      g.textContent = "";
+      if (!drive.linked()) g.textContent = "Not signed in.";
+      else if (drive.account()) { g.append(Object.assign(document.createElement("span"), { className: "acct-lead", textContent: "Signed in as" }), Object.assign(document.createElement("strong"), { className: "acct", textContent: (drive.account() || "").replace(/^./, (c) => c.toUpperCase()) })); }
+      else g.textContent = "Signed in.";
+      $("drawer-signout").hidden = !drive.linked();
+    }
   }
 
   /**
@@ -614,7 +621,7 @@
     $("hall-back").querySelector("span").textContent = "Home";
     const B = TN.board;
     const tab = B.TABS.find((t) => t.id === hall.tab) || B.TABS[0];
-    const rows = B.rank(hall.scouts, tab.field);
+    const rows = B.rank(hall.scouts, tab.field, true);   // everyone on the team is listed, scouts with no score yet at the bottom
     const body = $("hall-body");
     const tabs = el("div", "hall-tabs"); tabs.setAttribute("role", "tablist");
     for (const t of B.TABS) {
@@ -1199,7 +1206,7 @@
     let allDone = 0, allTrails = 0;
     const S = TN.states;
     const card = (a) => {
-      const cards = all.filter((c) => c.area === a.id);
+      const cards = all.filter((c) => c.area === a.id && a.trails.some((t) => t.number === c.number));   // only trails on this list count, so "done" can never beat the total
       let done = 0, check = 0;
       for (const c of cards) {
         if (isFinished(c)) done++;
@@ -3678,6 +3685,7 @@
         { el: () => $("hall-open"), title: "Hall of Scouts", text: "See how you rank among other scouts on your team.", before: menu },
         { el: () => $("plan-btn"), title: "Plan a trip", text: "Enter your zip code and available time to work, to be assigned a zone by your manager.", before: menu },
         { el: () => $("report-btn"), title: "Report bug", text: "Something not working? Tell us here.", before: menu },
+        { el: () => document.querySelector(".drive-card"), title: "Google Drive", text: "Your Google account and a link to your Drive folder.", before: menu },
       ];
     };
     const runTour = () => TN.tour.start(tourSteps(), () => { setDrawer(false); try { localStorage.setItem("tn-tour-done", "1"); } catch (e) { /* ignore */ } });
@@ -3707,7 +3715,7 @@
     $("poi-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     $("hall-open").addEventListener("click", () => { hall.inProfile = false; $("hall-back").querySelector("span").textContent = "Home"; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
     $("hall-back").addEventListener("click", () => { if (hall.inProfile) hallBoard(); else show("areas"); });   // from a profile, Back returns to the board
-    $("sync-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } await renderSync(); toast("Signed out of Google."); });
+    $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); toast("Signed out of Google."); });
     const back = drive.handleReturn();
     if (back === "signed-in") { TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } }
     renderNet();

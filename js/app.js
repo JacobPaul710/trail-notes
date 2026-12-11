@@ -318,8 +318,8 @@
 
   const isWaiting = (c) => !!c.updatedAt && isFinished(c) && (!c.syncedAt || c.updatedAt > c.syncedAt);   // only trails you've finished (completed or marked not completed) go to Drive
 
-  // "Thu 12-10-26 4:57 PM"
-  const syncStamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, "0"); return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${z(d.getMonth() + 1)}-${z(d.getDate())}-${String(d.getFullYear()).slice(2)} ${new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
+  // "Thu, 12-10-26 at 4:57 PM"
+  const syncStamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, "0"); return `${d.toLocaleDateString("en-US", { weekday: "short" })}, ${z(d.getMonth() + 1)}-${z(d.getDate())}-${String(d.getFullYear()).slice(2)} at ${new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
 
   async function renderSync(all) {
     all = all || (await db.all("areacards"));
@@ -364,7 +364,7 @@
     } else {
       title.textContent = "All completed trails synced.";
       dot.className = "link-dot ok";
-      $("sync-sub").textContent = last ? `Last synced ${syncStamp(last)}` : "";
+      $("sync-sub").textContent = last ? `Last synced ${syncStamp(last)}.` : "";
       btn.textContent = "Sync";
       btn.disabled = !on;
     }
@@ -1678,6 +1678,7 @@
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
     let today = 0;
     for (const c of await db.all("areacards")) if (c.status === "done" && c.finishedAt >= midnight.getTime()) today++;
+    if (TN.sounds) TN.sounds.done();
     notice("Trail completed", `Daily total: ${today} ${today === 1 ? "trail" : "trails"}`, null, leaveToList);
   }
 
@@ -2676,6 +2677,7 @@
       return;
     }
     let stream;
+    if (TN.sounds) TN.sounds.micStart();
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
@@ -2729,6 +2731,7 @@
     return new Promise((resolve) => {
       r.recorder.onstop = async () => {
         r.stream.getTracks().forEach((t) => t.stop());
+        if (TN.sounds) TN.sounds.micStop();
         const blob = new Blob(r.chunks, { type: r.mime });
         const seconds = (Date.now() - r.started) / 1000;
         if (!blob.size) {

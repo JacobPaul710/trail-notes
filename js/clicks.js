@@ -4,26 +4,35 @@
 // silent means no sound, like the keyboard's ticks. No sound files, nothing to download.
 (function () {
   let ctx = null;
-  function play() {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!ctx) ctx = new AC();
-      if (ctx.state === "suspended") ctx.resume();
-      const t = ctx.currentTime;
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(1500, t);
-      osc.frequency.exponentialRampToValueAtTime(700, t + 0.03);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.06, t + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(t); osc.stop(t + 0.05);
-    } catch (e) { /* no sound is fine */ }
+  function ac() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!ctx) ctx = new AC();
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
   }
+  // note(frequency, start s, length s, wave, loudness, optional end frequency)
+  function note(f, at, len, type, gain, f2) {
+    const c = ac(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.006, len / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.02);
+  }
+  const safe = (fn) => () => { try { fn(); } catch (e) { /* no sound is fine */ } };
+  // Chosen sounds. Others to switch to later: click 7 "Dry click", click 20 "Retro blip" (see HANDOFF.md).
+  const sounds = {
+    click: safe(() => { note(2000, 0, 0.05, "sine", 0.03); note(3000, 0.03, 0.05, "sine", 0.03); note(2500, 0.06, 0.05, "sine", 0.025); }),   // Sparkle
+    micStart: safe(() => { note(700, 0, 0.09, "sine", 0.09); note(1000, 0.1, 0.1, "sine", 0.09); }),   // rising beeps
+    micStop: safe(() => { note(1000, 0, 0.09, "sine", 0.09); note(700, 0.1, 0.1, "sine", 0.09); }),   // falling beeps
+    done: safe(() => { [392, 392, 392, 523].forEach((f, i) => note(f, i * 0.13, i === 3 ? 0.5 : 0.11, "triangle", 0.1)); }),   // Camp fanfare
+  };
+  (window.TN = window.TN || {}).sounds = sounds;
   document.addEventListener("click", (e) => {
     const t = e.target && e.target.closest && e.target.closest("button, a[href], select, summary, [role=radio], [role=switch], .check-row");
-    if (t && !t.disabled) play();
+    if (t && !t.disabled && t.id !== "mic-btn") sounds.click();   // the mic button has its own start and stop sounds
   }, true);
 })();

@@ -497,7 +497,7 @@
     }
     return wrap;
   }
-  const fmtVal = (tab, s) => tab.unit === "mi" ? `${Number(s[tab.field]).toLocaleString(undefined, { maximumFractionDigits: 2 })} mi` : tab.unit === "level" ? Number(s[tab.field]).toFixed(1) : `${s[tab.field]}`;
+  const fmtVal = (tab, s) => { const v = Number(s[tab.field]) || 0; return tab.unit === "mi" ? `${v.toLocaleString(undefined, { maximumFractionDigits: 2 })} mi` : tab.unit === "level" ? v.toFixed(1) : `${v}`; };
   async function myStats() { return TN.board.computeStats(await db.all("areacards")); }
 
   /** Send this scout's numbers (quietly). Needs a username, a Firebase sign-in and signal. */
@@ -636,7 +636,7 @@
     for (const s of rows) {
       const row = el("div", "hall-row" + (s.id === B.uid() ? " me" : ""));
       const main = el("button", "hall-row-main"); main.type = "button";
-      main.append(el("span", "hall-r", String(s.rank)), el("span", "hall-n", s.username), el("span", "", fmtVal(tab, s)));
+      main.append(el("span", "hall-r", s.rank ? String(s.rank) : "—"), el("span", "hall-n", s.username), el("span", "", fmtVal(tab, s)));
       main.addEventListener("click", () => { hall.open = hall.open === s.id ? null : s.id; hallBoard(); });
       row.append(main);
       if (hall.open === s.id) {
@@ -709,6 +709,7 @@
   async function shareLocationNow() {
     try {
       if (!TN.board.signedIn() || !navigator.onLine) return;
+      if (localStorage.getItem("tn-offline") === "1") return;   // set to Offline in Nearby scouts: no location is shared
       const c = await getPos();
       await TN.zones.saveLocation(c.latitude, c.longitude);
     } catch (e) { /* location is optional */ }
@@ -760,40 +761,52 @@
       try { pos = await getPos(); } catch (e) { /* location is optional */ }
       if (listing && pos) N.moveMe(listing, pos).catch(() => {});
       const saved = listing && listing.visibility;          // what's on the map right now
+      try { localStorage.setItem("tn-offline", saved === "offline" ? "1" : "0"); } catch (e) { /* ignore */ }
       let vis = saved || "private";
       let lastName = ""; try { lastName = localStorage.getItem("tn-nearby-name") || ""; } catch (e) { /* ignore */ }
       const [ln, nameIn] = field("Your name", "text", (listing && listing.name) || lastName); nameIn.autocomplete = "name";
       const [lc, contactIn] = field("Phone or email others can see", "text", TN.nearby.fmtPhone(myContact || ""));
       contactIn.addEventListener("input", () => { const f = TN.nearby.fmtPhone(contactIn.value); if (f !== contactIn.value && !/[A-Za-z@]/.test(contactIn.value) && contactIn.value.replace(/\D/g, "") !== "") contactIn.value = f; });
-      const seg = el("div", "seg"), pubB = el("button", "", "Public"), privB = el("button", "", "Private");
-      pubB.type = privB.type = "button";
+      const seg = el("div", "seg"), pubB = el("button", "", "Public"), privB = el("button", "", "Private"), offB = el("button", "", "Offline");
+      pubB.type = privB.type = offB.type = "button";
+      let status = (listing && listing.offlineStatus) || "Offline";   // what managers see while you're offline
+      const lr = el("div", "plan-status"); lr.append(el("span", "small-label", "Status (your manager sees this)"));
+      const stRow = el("div", "seg"); stRow.style.flexWrap = "wrap";
+      const stBtns = ["Busy", "Vacation", "Day off", "Personal", "Traveling"].map((t) => { const q = el("button", "", t); q.type = "button"; q.addEventListener("click", () => { status = status === t ? "Offline" : t; paintStatus(); }); stRow.append(q); return q; });
+      const paintStatus = () => stBtns.forEach((q) => q.classList.toggle("on", q.textContent === status));
+      paintStatus(); lr.append(stRow);
       const info = el("p", "plan-sub balanced"), msg = el("p", "plan-sub");
       const save = el("button", "btn-primary", "Save"); save.type = "button";
       const paint = () => {
-        pubB.classList.toggle("on", vis === "public"); privB.classList.toggle("on", vis === "private");
+        pubB.classList.toggle("on", vis === "public"); privB.classList.toggle("on", vis === "private"); offB.classList.toggle("on", vis === "offline");
         const changed = vis !== saved;
+        lr.hidden = vis !== "offline" || !changed;
         const asWho = saved === "public" && ((listing && listing.name) || nameIn.value.trim()) ? ` as ${(listing && listing.name) || nameIn.value.trim()}${(myContact || contactIn.value.trim()) ? `, ${myContact || contactIn.value.trim()}` : ""}` : "";
-        info.textContent = !changed ? `Your ${saved} profile is active on the map${asWho}.`
+        info.textContent = !changed ? (saved === "offline" ? `You're offline${listing.offlineStatus && listing.offlineStatus !== "Offline" ? ` (${listing.offlineStatus})` : ""}. Your location isn't shared.` : `Your ${saved} profile is active on the map${asWho}.`)
+          : vis === "offline" ? "You'll be off the map and your location won't be shared until you switch back."
           : vis === "public" ? "Other scouts will see your name and can tap it to get your contact info." : "Other scouts will see \"Private scout\" in a rough spot. Your name and contact stay hidden.";
         ln.hidden = lc.hidden = !(changed && vis === "public");   // the form only shows when there's something to save
         save.hidden = !changed;
       };
       pubB.addEventListener("click", () => { vis = "public"; paint(); });
       privB.addEventListener("click", () => { vis = "private"; paint(); });
-      seg.append(pubB, privB); paint();
+      offB.addEventListener("click", () => { vis = "offline"; paint(); });
+      seg.append(pubB, privB, offB); paint();
       save.addEventListener("click", async () => {
         msg.textContent = "";
         if (vis === "public" && (!nameIn.value.trim() || !contactIn.value.trim())) { msg.textContent = "Enter your name and a phone or email to be public."; return; }
         save.disabled = true;
         try {
-          if (!pos) { try { pos = await getPos(); } catch (e) { /* ignore */ } }
-          await N.save({ name: nameIn.value.trim(), contact: TN.nearby.fmtPhone(contactIn.value), visibility: vis, pos });
+          if (vis !== "offline" && !pos) { try { pos = await getPos(); } catch (e) { /* ignore */ } }
+          await N.save({ name: nameIn.value.trim(), contact: TN.nearby.fmtPhone(contactIn.value), visibility: vis, pos: vis === "offline" ? null : pos, reason: status });
+          try { localStorage.setItem("tn-offline", vis === "offline" ? "1" : "0"); } catch (e) { /* ignore */ }
+          await TN.zones.setOffline(vis === "offline" ? status : "");
           try { if (vis === "public") localStorage.setItem("tn-nearby-name", nameIn.value.trim()); } catch (e) { /* ignore */ }
-          notice("Saved", !pos ? "Saved. Turn on location for this app to show on the map." : vis === "public" ? "Your public profile is active on the map." : "Your profile is now private.", undefined, renderNearby);
+          notice("Saved", !pos ? "Saved. Turn on location for this app to show on the map." : vis === "offline" ? "You're offline. Your location isn't shared." : vis === "public" ? "Your public profile is active on the map." : "Your profile is now private.", undefined, renderNearby);
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }
         save.disabled = false;
       });
-      const card = el("div", "plan-card center"); card.append(el("span", "small-label", "Show me as"), seg, info, ln, lc, save, msg);
+      const card = el("div", "plan-card center"); card.append(el("span", "small-label", "Show me as"), seg, info, ln, lc, lr, save, msg);
       const mc = el("div", "plan-card"); const mapBox = el("div", "zmap-box"); mc.append(el("h3", "", "MAP"), mapBox);
       box.replaceChildren(el("h2", "", "Nearby scouts"), card, mc);
       const others = await N.others(all);
@@ -803,7 +816,7 @@
             notice(d.name || "Scout", c ? `Contact: ${c}` : "No contact shared.");
           } }
         : { lat: d.lat, lon: d.lon, kind: "priv", label: "Private", onTap: () => notice("Private scout", "This scout's name and contact are hidden.") });
-      if (pos) dots.push({
+      if (pos && saved !== "offline") dots.push({
         lat: saved ? N.round(pos.latitude, saved) : pos.latitude, lon: saved ? N.round(pos.longitude, saved) : pos.longitude, kind: "me", label: "You",   // placed where others see you
         onTap: () => saved === "public" ? notice(`${listing.name || "You"} (how others see you)`, `Contact: ${myContact || "none shared"}`)
           : saved === "private" ? notice("Private scout (how others see you)", "Your name and contact are hidden.")
@@ -828,7 +841,7 @@
       const sc = el("div", "plan-card"); sc.append(el("h3", "", `ZONE ASSIGNMENTS PENDING [${open.length}]`));
       if (!open.length) sc.append(el("p", "plan-sub", "No scouts waiting for a zone."));
       for (const p of open) {
-        const b = el("button", "scout-row", scoutName(p).toUpperCase()); b.type = "button";
+        const b = el("button", "scout-row", scoutName(p).toUpperCase() + (p.offlineStatus ? ` · OFFLINE (${String(p.offlineStatus).toUpperCase()})` : "")); b.type = "button";
         b.addEventListener("click", () => renderScoutAssign(p));
         sc.append(b);
       }
@@ -869,7 +882,7 @@
     for (const p of here) {
       const row = el("div", "plan-row stack");
       const top = el("div", "zone-scout"); const nm = el("strong", "", scoutName(p).toUpperCase()); if (near(p)) nm.classList.add("near");
-      top.append(nm, el("small", "", `LAST SEEN ${date(p.lastSeen).toUpperCase()}`)); row.append(top);
+      top.append(nm, el("small", "", p.offlineStatus ? `OFFLINE: ${String(p.offlineStatus).toUpperCase()}` : `LAST SEEN ${date(p.lastSeen).toUpperCase()}`)); row.append(top);
       for (const o of here) { const d = dist.get(p.id + "|" + o.id); if (o !== p && d != null) row.append(el("small", "", `${scoutName(o).toUpperCase()}: ${Math.round(d)} MI`)); }
       sc.append(row);
     }
@@ -3589,6 +3602,7 @@
       for (const c of state.cards.values()) if (c.finishedAt || c.updatedAt) { c.updatedAt = Date.now(); await db.put("areacards", c); }   // so the trails sync again with the new vehicle
       renderSync().catch(() => {});
     });
+    $("help-btn").addEventListener("click", () => notice("Help", "This feature is in development."));
     $("report-btn").addEventListener("click", openBugForm);
     $("bug-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     // Checking for the latest version: the visible "Check for updates" button in the menu, and the invisible tap area over the version number.
@@ -3680,15 +3694,16 @@
       const menu = async () => { setDrawer(true); await pause(350); };
       return [
         { el: () => document.querySelector("#view-areas .menu-btn"), title: "Your menu", text: "Open it to reach Hall of Scouts, Plan a trip, Nearby scouts, Zone control and more.", before: home },
-        { el: () => $("locations-panel"), title: "Your locations", text: "Tap a location to see its trails and start one.", before: home },
-        { el: () => document.querySelector(".sync-bar"), also: () => $("sync-btn"), title: "Sync", text: "Finished trails go to your Google Drive when you tap Sync.", before: home },
         { el: () => $("hall-open"), title: "Hall of Scouts", text: "See how you rank among other scouts on your team.", before: menu },
         { el: () => $("plan-btn"), title: "Plan a trip", text: "Enter your zip code and available time to work, to be assigned a zone by your manager.", before: menu },
         { el: () => $("report-btn"), title: "Report bug", text: "Something not working? Tell us here.", before: menu },
         { el: () => document.querySelector(".drive-card"), title: "Google Drive", text: "Your Google account and a link to your Drive folder.", before: menu },
+        { el: () => $("locations-panel"), title: "Complete a trail", text: "Tap a location to see its trails and start one.", before: home },
+        { el: () => document.querySelector(".sync-bar"), also: () => $("sync-btn"), title: "Sync your data", text: "Finished trails go to your Google Drive when you tap Sync.", before: home },
       ];
     };
-    const runTour = () => TN.tour.start(tourSteps(), () => { setDrawer(false); try { localStorage.setItem("tn-tour-done", "1"); } catch (e) { /* ignore */ } });
+    const tourDone = () => { setDrawer(false); try { localStorage.setItem("tn-tour-done", "1"); } catch (e) { /* ignore */ } };
+    const runTour = () => TN.tour.welcome(() => TN.tour.start(tourSteps(), tourDone), tourDone);
     let tourSeen = false; try { tourSeen = localStorage.getItem("tn-tour-done") === "1"; } catch (e) { /* ignore */ }
     if (!tourSeen) setTimeout(() => { if (state.view === "areas" && $("sheet-wrap").hidden && !TN.tour.running()) runTour(); }, 1500);
     $("admin-btn").addEventListener("click", () => {
@@ -3698,7 +3713,8 @@
       const mk = (label, fn) => { const b = el("button", "drawer-btn center", label); b.type = "button"; b.addEventListener("click", async () => { closeSheet(); await fn(); }); return b; };
       body.append(
         mk("Seed data", async () => { toast(await TN.seed.seed(db, state)); await renderAreas(); }),
-        mk("Delete seed data", async () => { if (!confirm("Delete the seed data?")) return; await TN.seed.remove(db, state); await renderAreas(); toast("Seed data deleted."); })
+        mk("Delete seed data", async () => { if (!confirm("Delete the seed data?")) return; await TN.seed.remove(db, state); await renderAreas(); toast("Seed data deleted."); }),
+        mk("Restart tutorial", async () => { show("areas"); setTimeout(() => { if (!TN.tour.running()) runTour(); }, 300); })
       );
       openSheet("Admin", body, { center: true });
     });

@@ -93,5 +93,23 @@
     await show();
   }
 
-  (root.TN = root.TN || {}).tour = { start, running: () => running };
+  /** The welcome screen before the tour. onStart runs when Start is tapped, onSkip when Skip is tapped. */
+  function welcome(onStart, onSkip) {
+    if (running) return;
+    running = true;   // the tour can't open on top of it
+    const wrap = make("div", "tour-welcome");
+    wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-modal", "true"); wrap.setAttribute("aria-label", "Welcome to Trail Notes");
+    const logo = make("img", "tw-logo"); logo.src = "icons/icon-192.png"; logo.alt = "";
+    const list = make("div", "tw-list");
+    for (const t of ["The menu features", "How to complete a trail", "How to sync your data"]) list.append(make("div", "tw-item", t));
+    const go = make("button", "tw-start", "Start"); go.type = "button";
+    const skip = make("button", "tw-skip", "Skip for now"); skip.type = "button";
+    wrap.append(logo, make("h2", "tw-title", "Welcome to Trail Notes"), make("p", "tw-sub", "Learn Trail Notes in 7 steps"), make("p", "tw-learn", "Here's what we'll learn"), list, go, skip);
+    document.body.append(wrap);
+    const close = () => { wrap.remove(); running = false; };
+    go.addEventListener("click", () => { close(); onStart && onStart(); });
+    skip.addEventListener("click", () => { close(); onSkip && onSkip(); });
+  }
+
+  (root.TN = root.TN || {}).tour = { start, welcome, running: () => running };
 })(typeof window !== "undefined" ? window : globalThis);

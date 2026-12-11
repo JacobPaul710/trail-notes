@@ -56,6 +56,7 @@
     o.trails = n("trails"); o.season = Math.min(n("season"), o.trails);
     o.bestMonth = Math.min(n("bestMonth"), o.trails); o.bestWeek = Math.min(n("bestWeek"), o.bestMonth); o.bestDay = Math.min(n("bestDay"), o.bestWeek);
     o.streak = Math.min(n("streak"), o.trails);
+    for (const k of ["pois", "miles", "longest", "avgLevel"]) o[k] = n(k);   // a missing number counts as 0, never "undefined"
     if (n("miles") > 0 && n("longest") > n("miles")) o.longest = n("miles");
     return o;
   }
@@ -70,10 +71,13 @@
   ];
   /** Rows for one tab: highest first, ties broken by name, scouts with 0 left out. Adds rank. */
   function rank(scouts, field, all) {   // all = also list scouts who have no score yet (zero), at the bottom
-    return (scouts || []).filter((s) => all || Number(s[field]) > 0)
-      .sort((a, b) => Number(b[field]) - Number(a[field]) || String(a.username).localeCompare(String(b.username)))
-      .map((s, i, arr) => ({ ...s, rank: i > 0 && Number(arr[i - 1][field]) === Number(s[field]) ? null : i + 1 }))
+    const v = (s) => Number(s[field]) || 0;   // missing or broken numbers count as 0
+    const rows = (scouts || []).filter((s) => s.username && (all || v(s) > 0))
+      .sort((a, b) => v(b) - v(a) || String(a.username).localeCompare(String(b.username)));
+    const scored = rows.filter((s) => v(s) > 0);
+    const ranked = scored.map((s, i) => ({ ...s, rank: i > 0 && v(scored[i - 1]) === v(s) ? null : i + 1 }))
       .map((s, i, arr) => ({ ...s, rank: s.rank || arr[i - 1].rank }));
+    return ranked.concat(rows.filter((s) => !(v(s) > 0)).map((s) => ({ ...s, rank: 0 })));   // no score yet: listed, not ranked
   }
 
   /**

@@ -151,3 +151,8 @@ test("rankUps: only a move up into the top three counts, and the first visit nev
   assert.equal(B.rankUps({ day: 2 }, scouts, "me").ups.length, 0);     // moved down
   assert.equal(B.rankUps({ day: 3 }, [mk("me", 9), mk("a", 1)], "me").ups[0].to, 1);
 });
+
+test("rank: missing numbers count as 0, unscored scouts are listed but unranked", () => {
+  const r = B.rank([{ username: "a", pois: 5 }, { username: "b" }, { username: "c", pois: undefined }, { id: "x" }], "pois", true);
+  assert.deepEqual(r.map((s) => [s.username, s.rank]), [["a", 1], ["b", 0], ["c", 0]]);
+});

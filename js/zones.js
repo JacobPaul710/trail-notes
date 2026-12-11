@@ -155,6 +155,13 @@
     if (!res.ok) throw new Error("Couldn't save your location.");
   }
 
+  /** Offline: remove the last-seen spot from this scout's plan and set the status managers see ("" = back online). Only if the plan exists, so nothing new is created. */
+  async function setOffline(status) {
+    const off = !!status;
+    const q = [...(off ? ["lastLat", "lastLon", "lastSeen"] : []), "offlineStatus"].map((f) => `updateMask.fieldPaths=${f}`).join("&");
+    await B().api(`plans/${B().uid()}?${q}&currentDocument.exists=true`, { method: "PATCH", body: JSON.stringify({ fields: B().toFields({ offlineStatus: status || "" }) }) }).catch(() => {});
+  }
+
   /** A street map (OpenStreetMap tiles) you can drag and zoom (buttons, pinch or wheel). points = [{ lat, lon, label, kind }], polys = zones with { name, color, poly, pt }. */
   function drawMap(box, points, polys) {
     box.textContent = "";
@@ -250,5 +257,5 @@
     render();
   }
 
-  (root.TN = root.TN || {}).zones = { isManagerEmail, miles, driveEstimate, match, geocode, roadDrive, listAll, getMyPlan, savePlan, saveLocation, assign, ZONES, MOCK_SCOUTS, drawMap };
+  (root.TN = root.TN || {}).zones = { isManagerEmail, miles, driveEstimate, match, geocode, roadDrive, listAll, getMyPlan, savePlan, saveLocation, setOffline, assign, ZONES, MOCK_SCOUTS, drawMap };
 })(typeof self !== "undefined" ? self : globalThis);

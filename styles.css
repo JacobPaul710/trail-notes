@@ -837,8 +837,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .tw-start { margin-top: 12px; border: 0; border-radius: 12px; background: var(--accent, #d4af37); color: #0d140f; font: inherit; font-weight: 700; padding: 0 44px; min-height: 48px; }
 .tw-skip { border: 0; background: none; color: #cfd8d1; font: inherit; min-height: 44px; padding: 0 12px; }
 
-.faq-btn { border: 1px solid color-mix(in srgb, var(--text) 55%, transparent); border-left-width: 1px; margin-bottom: 8px; }
+.faq-btn { margin-bottom: 8px; border-left: 4px solid color-mix(in srgb, var(--faq-c) 65%, var(--line)); }
+:root { --faq-c: #4f9cf0; --off-c: #9aa3a0; }
+:root[data-mode="day"] { --faq-c: #2563b0; --off-c: #6b7370; }
+:root[data-theme="mono"] { --faq-c: #ffffff; --off-c: #9a9a9a; }
 
-#home-new-sheet { border: 1px solid color-mix(in srgb, var(--text) 55%, transparent); }
+#home-new-sheet { border-left: 4px solid color-mix(in srgb, var(--menu-c) 65%, var(--line)); }
+#new-area { border-left: 4px solid color-mix(in srgb, var(--off-c) 65%, var(--line)); }
 
-.small-refresh { height: 26px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.drive-card .drawer-head .btn-ghost.small-refresh, .small-refresh { height: 24px; min-height: 0; padding: 0 9px; font-size: 11px; line-height: 1; border-radius: 7px; }

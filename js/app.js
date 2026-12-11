@@ -3670,7 +3670,7 @@
       let done = false;
       const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
       no.addEventListener("click", () => finish(false)); yes.addEventListener("click", () => finish(true));
-      row.append(no, yes); body.append(row); openSheet(title, body);
+      row.append(no, yes); body.append(row); openSheet(title, body, { center: true });
       $("sheet-close").addEventListener("click", () => { if (!done) { done = true; resolve(false); } }, { once: true });
     });
     async function offerUpdate() {
@@ -3693,6 +3693,7 @@
       } catch (e) { /* try again next time */ }
     }
     setTimeout(offerUpdate, 2500);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(offerUpdate, 800); });   // coming back to the app also checks
     // Guided tour: runs once on first launch; "Show tutorial" in the menu replays it.
     const tourSteps = () => {
       const pause = (ms) => new Promise((r) => setTimeout(r, ms));

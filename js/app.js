@@ -3287,6 +3287,7 @@
     d.classList.toggle("open", open);
     d.setAttribute("aria-hidden", String(!open));
     $("scrim").hidden = !open;
+    document.documentElement.classList.toggle("drawer-open", open);   // the page behind the menu stays put while you scroll the menu
     if (open) { document.dispatchEvent(new Event("tn-drawer-open")); (d.querySelector("button:not([hidden])")).focus({ preventScroll: true }); }
   }
 
@@ -3325,7 +3326,7 @@
 
   /** A theme recolors everything; mode is "night" (dark) or "day" (light). */
   function applyTheme(name, mode) {
-    const t = ["green", "mono", "dusk"].includes(name) ? name : "green";
+    const t = ["green", "mono", "dusk"].includes(name) ? name : "mono";
     const m = mode === "day" ? "day" : "night";
     const root = document.documentElement;
     root.setAttribute("data-theme", t);
@@ -3342,7 +3343,7 @@
     try { localStorage.setItem("tn-theme", t); localStorage.setItem("tn-mode", m); } catch (e) { /* private mode: theme just isn't remembered */ }
   }
   const currentMode = () => (document.documentElement.getAttribute("data-mode") === "day" ? "day" : "night");
-  const currentTheme = () => document.documentElement.getAttribute("data-theme") || "green";
+  const currentTheme = () => document.documentElement.getAttribute("data-theme") || "mono";
 
   // ---------- speech model status (side menu) ----------
 
@@ -3391,8 +3392,8 @@
   }
 
   async function start() {
-    let saved = "green", savedMode = "night";
-    try { saved = localStorage.getItem("tn-theme") || "green"; savedMode = localStorage.getItem("tn-mode") || "night"; } catch (e) { /* ignore */ }
+    let saved = "mono", savedMode = "night";
+    try { saved = localStorage.getItem("tn-theme") || "mono"; savedMode = localStorage.getItem("tn-mode") || "night"; } catch (e) { /* ignore */ }
     applyTheme(saved, savedMode);
 
     document.querySelectorAll(".menu-btn").forEach((b) => b.addEventListener("click", () => setDrawer(true)));

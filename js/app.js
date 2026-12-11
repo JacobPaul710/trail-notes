@@ -1496,7 +1496,7 @@
     $("sheet-state").textContent = "";
     $("sheet-checked").textContent = state.sheetError
       ? `Can't be read. ${state.sheetError}`
-      : state.sheetCheckedAt ? `Checked ${dayClock(state.sheetCheckedAt)}${navigator.onLine ? "" : " · offline now"}` : "Not checked yet";
+      : state.sheetCheckedAt ? `Checked ${syncStamp(state.sheetCheckedAt)}${navigator.onLine ? "" : " · offline now"}` : "Not checked yet";
     const rb = $("sheet-refresh");
     if (rb.textContent !== "Checking…") { rb.disabled = !navigator.onLine; rb.textContent = navigator.onLine ? "Refresh" : "Offline"; }
   }
@@ -3602,7 +3602,7 @@
       for (const c of state.cards.values()) if (c.finishedAt || c.updatedAt) { c.updatedAt = Date.now(); await db.put("areacards", c); }   // so the trails sync again with the new vehicle
       renderSync().catch(() => {});
     });
-    $("help-btn").addEventListener("click", () => notice("Help", "This feature is in development."));
+    $("help-btn").addEventListener("click", () => notice("FAQ", "This feature is in development."));
     $("report-btn").addEventListener("click", openBugForm);
     $("bug-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     // Checking for the latest version: the visible "Check for updates" button in the menu, and the invisible tap area over the version number.
@@ -3661,32 +3661,38 @@
     // iPhone pinch zoom on the page itself is off (the maps still pinch with their own touch handling)
     for (const g of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(g, (e) => { if (!e.target.closest || !e.target.closest(".zmap")) e.preventDefault(); });
     document.querySelectorAll(".ver-hit").forEach((b) => b.addEventListener("click", checkForUpdate));
-    // The side-menu button that shows only when a newer version is published.
-    let latestSeen = "";
-    async function refreshUpdateBtn() {
-      const b = $("newver-btn");
-      if (!navigator.onLine) return;
+    // A newer version is published: a pop-up asks "Update now?" (Yes updates, No waits until the app is opened again).
+    let askedFor = "";
+    const askYesNo = (title, text) => new Promise((resolve) => {
+      const body = el("div"); body.append(el("p", "confirm-text", text));
+      const row = el("div", "confirm-row"), no = el("button", "btn-ghost", "No"), yes = el("button", "btn-primary", "Yes");
+      no.type = yes.type = "button";
+      let done = false;
+      const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
+      no.addEventListener("click", () => finish(false)); yes.addEventListener("click", () => finish(true));
+      row.append(no, yes); body.append(row); openSheet(title, body);
+      $("sheet-close").addEventListener("click", () => { if (!done) { done = true; resolve(false); } }, { once: true });
+    });
+    async function offerUpdate() {
+      if (!navigator.onLine || verBusy || rec || !$("sheet-wrap").hidden || (TN.tour && TN.tour.running())) return;
       try {
         const res = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) return;
         const theirs = verNum((await res.json()).version), mine = verNum($("app-version").textContent);
-        b.hidden = !(theirs.length === 3 && !theirs.some(Number.isNaN) && verNewer(theirs, mine));
-        latestSeen = b.hidden ? "" : theirs.join(".");
-      } catch (e) { /* leave it as it was */ }
+        if (theirs.length !== 3 || theirs.some(Number.isNaN) || !verNewer(theirs, mine)) return;
+        const label = theirs.join(".");
+        if (askedFor === label || !$("sheet-wrap").hidden || rec) return;   // asked once since the app was opened
+        askedFor = label;
+        if (!(await askYesNo(`Version ${label} detected`, "Update now?"))) return;
+        verBusy = true;
+        try {
+          toast("Updating…", true);
+          try { localStorage.setItem("tn-updating", label); } catch (e) { /* ignore */ }
+          await fetchNewVersion(label);
+        } finally { verBusy = false; }
+      } catch (e) { /* try again next time */ }
     }
-    $("newver-btn").addEventListener("click", async () => {
-      setDrawer(false);
-      if (!latestSeen || verBusy) return;
-      if (rec || !$("sheet-wrap").hidden) { toast("Finish what you're doing, then tap Update now."); return; }
-      verBusy = true;
-      try {
-        toast("Updating…", true);
-        try { localStorage.setItem("tn-updating", latestSeen); } catch (e) { /* ignore */ }
-        await fetchNewVersion(latestSeen);
-      } finally { verBusy = false; }
-    });
-    document.addEventListener("tn-drawer-open", refreshUpdateBtn);
-    refreshUpdateBtn();
+    setTimeout(offerUpdate, 2500);
     // Guided tour: runs once on first launch; "Show tutorial" in the menu replays it.
     const tourSteps = () => {
       const pause = (ms) => new Promise((r) => setTimeout(r, ms));

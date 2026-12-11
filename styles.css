@@ -801,12 +801,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 
 /* Rank-up pop-up: bronze, silver, gold by the new rank */
 .rank-pop { text-align: center; }
-.rank-medal { position: relative; width: 74px; height: 74px; margin: 4px auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; --medal: #d4af37; background: var(--medal); color: #2b2000; animation: rank-flip .8s ease-out; }
+.rank-medal { position: relative; width: 74px; height: 74px; margin: 4px auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; --medal: #d4af37; background: var(--medal); color: #2b2000; animation: rank-flip 2.8s cubic-bezier(.2,.7,.2,1); cursor: pointer; }
 .rank-medal.m1 { --medal: #d4af37; }
 .rank-medal.m2 { --medal: #c0c4c8; }
 .rank-medal.m3 { --medal: #cd7f32; }
 .rank-ring { position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--medal); animation: rank-pulse 1.4s ease-out infinite; }
 .rank-lead { font-size: 17px; font-weight: 700; margin: 0 0 10px; }
-@keyframes rank-flip { from { transform: rotateY(-180deg) scale(.6); } to { transform: none; } }
+@keyframes rank-flip { from { transform: rotateY(-720deg) scale(.6); } to { transform: none; } }
 @keyframes rank-pulse { from { transform: scale(1); opacity: .8; } to { transform: scale(1.3); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rank-medal, .rank-ring { animation: none; } }

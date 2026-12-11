@@ -564,6 +564,7 @@
     const body = el("div", "rank-pop");
     body.dataset.notice = "1";
     const medal = el("div", `rank-medal m${best}`); medal.append(el("span", "rank-ring"), el("b", "", String(best)));
+    medal.addEventListener("click", () => { medal.style.animation = "none"; void medal.offsetWidth; medal.style.animation = ""; if (TN.sounds) TN.sounds.rank(); });   // tap the medal to spin it again
     body.append(medal, el("p", "rank-lead", "Your hard work has paid off!"));
     for (const u of ups) {
       const t = TN.board.TABS.find((x) => x.id === u.tab);

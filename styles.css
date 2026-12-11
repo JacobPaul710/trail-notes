@@ -801,7 +801,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 
 /* Rank-up pop-up: bronze, silver, gold by the new rank */
 .rank-pop { text-align: center; }
-.rank-medal { position: relative; width: 74px; height: 74px; margin: 4px auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; --medal: #d4af37; background: var(--medal); color: #2b2000; animation: rank-flip 2.8s cubic-bezier(.2,.7,.2,1); cursor: pointer; }
+.rank-medal { position: relative; width: 74px; height: 74px; margin: 4px auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; --medal: #d4af37; background: var(--medal); color: #2b2000; animation: rank-flip 3s cubic-bezier(.2,.7,.2,1); cursor: pointer; }
 .rank-medal.m1 { --medal: #d4af37; }
 .rank-medal.m2 { --medal: #c0c4c8; }
 .rank-medal.m3 { --medal: #cd7f32; }

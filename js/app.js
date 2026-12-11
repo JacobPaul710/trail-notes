@@ -539,12 +539,47 @@
       hall.scouts = (await B.list()).concat(TN.seed.fakeScouts());
       hall.loadedAt = Date.now();
       hall.open = null;
+      const ru = rankCheck();
       hallBoard();
+      if (ru.length) rankUpPopup(ru);
     } catch (e) {
       if (e.code === "AUTH") { B.signOut(); return hallMsg("Your sign-in ran out. Tap to sign in again.", "Sign in with Google", () => drive.signIn(true)); }
       hallMsg(e.message || "Something went wrong.", "Try again", renderHall);
     }
   }
+
+  // Moving up into the top three in a category: remember last visit's ranks, and tell the scout once.
+  function rankCheck() {
+    const B = TN.board, key = `tn-hall-ranks-${B.uid()}`;
+    let prev = {}; try { prev = JSON.parse(localStorage.getItem(key) || "{}"); } catch (e) { prev = {}; }
+    const r = B.rankUps(prev, hall.scouts, B.uid());
+    try { localStorage.setItem(key, JSON.stringify(r.now)); } catch (e) { /* ignore */ }
+    return r.ups;
+  }
+  const RANK_WORD = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+  const rankWord = (n) => RANK_WORD[n] || `${n}th`;
+  function rankUpPopup(ups) {
+    if (TN.sounds) TN.sounds.rank();
+    const best = Math.min(...ups.map((u) => u.to));
+    const body = el("div", "rank-pop");
+    body.dataset.notice = "1";
+    const medal = el("div", `rank-medal m${best}`); medal.append(el("span", "rank-ring"), el("b", "", String(best)));
+    body.append(medal, el("p", "rank-lead", "Your hard work has paid off!"));
+    for (const u of ups) {
+      const t = TN.board.TABS.find((x) => x.id === u.tab);
+      const line = el("p", "confirm-text");
+      line.append(`You've advanced from ${rankWord(u.from)} to ${rankWord(u.to)} in `, el("strong", "", t.label.replace(/\n/g, " ")), ".");
+      body.append(line);
+    }
+    body.append(el("p", "rank-lead", "Keep up the great work!"));
+    const row = el("div", "confirm-row");
+    const ok = el("button", "btn-primary slim", "OK"); ok.type = "button";
+    ok.addEventListener("click", () => { closeSheet(); if (noticeQueue.length && $("sheet-wrap").hidden) notice(...noticeQueue.shift()); });
+    row.append(ok); body.append(row);
+    openSheet("", body, { noClose: true, center: true });
+  }
+
+  TN.rankUpPopup = rankUpPopup;   // test hook
 
   function hallPickName() {
     const body = $("hall-body");

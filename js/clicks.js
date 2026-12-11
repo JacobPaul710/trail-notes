@@ -28,6 +28,7 @@
     click: safe(() => { note(2000, 0, 0.05, "sine", 0.03); note(3000, 0.03, 0.05, "sine", 0.03); note(2500, 0.06, 0.05, "sine", 0.025); }),   // Sparkle
     micStart: safe(() => { note(700, 0, 0.09, "sine", 0.09); note(1000, 0.1, 0.1, "sine", 0.09); }),   // rising beeps
     micStop: safe(() => { note(1000, 0, 0.09, "sine", 0.09); note(700, 0.1, 0.1, "sine", 0.09); }),   // falling beeps
+    rank: safe(() => { [392, 523, 659].forEach((f, i) => note(f, i * 0.12, i === 2 ? 0.5 : 0.12, "sawtooth", 0.035)); }),   // Trumpet rise: moved up in the Hall
     done: safe(() => { [392, 392, 392, 523].forEach((f, i) => note(f, i * 0.13, i === 3 ? 0.5 : 0.11, "triangle", 0.1)); }),   // Camp fanfare
   };
   (window.TN = window.TN || {}).sounds = sounds;

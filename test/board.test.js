@@ -138,3 +138,16 @@ test("a week can never beat its month, and a scout's numbers agree", () => {
   const f = B.sane({ trails: 120, season: 39, bestDay: 11, bestWeek: 29, bestMonth: 24, longest: 7.5, miles: 400, streak: 7 });
   assert.equal(f.bestWeek, 24);
 });
+
+test("rankUps: only a move up into the top three counts, and the first visit never does", () => {
+  const mk = (id, v) => ({ id, username: id, bestDay: v });
+  const scouts = [mk("a", 9), mk("b", 8), mk("c", 7), mk("me", 6)];
+  const first = B.rankUps({}, scouts, "me");
+  assert.equal(first.ups.length, 0);
+  assert.equal(first.now.day, 4);
+  const up = B.rankUps({ day: 4 }, [mk("a", 9), mk("b", 8), mk("me", 7.5), mk("c", 7)], "me");
+  assert.deepEqual(up.ups, [{ tab: "day", from: 4, to: 3 }]);
+  assert.equal(B.rankUps({ day: 6 }, scouts, "me").ups.length, 0);     // fourth is not the top three
+  assert.equal(B.rankUps({ day: 2 }, scouts, "me").ups.length, 0);     // moved down
+  assert.equal(B.rankUps({ day: 3 }, [mk("me", 9), mk("a", 1)], "me").ups[0].to, 1);
+});

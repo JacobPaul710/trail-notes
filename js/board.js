@@ -76,6 +76,22 @@
       .map((s, i, arr) => ({ ...s, rank: s.rank || arr[i - 1].rank }));
   }
 
+  /**
+   * Which categories did this scout just move up in, into the top three?
+   * prev = { tabId: rank } saved last time ({} the first time: nothing to compare yet).
+   * Returns { ups: [{ tab, from, to }], now: { tabId: rank or 0 } }.
+   */
+  function rankUps(prev, scouts, uid) {
+    prev = prev || {};
+    const now = {}, ups = [];
+    for (const t of TABS) {
+      const me = rank(scouts, t.field).find((s) => s.id === uid);
+      now[t.id] = me ? me.rank : 0;
+      if (t.id in prev && prev[t.id] >= 1 && now[t.id] >= 1 && now[t.id] <= 3 && now[t.id] < prev[t.id]) ups.push({ tab: t.id, from: prev[t.id], to: now[t.id] });
+    }
+    return { ups, now };
+  }
+
   // ---------- Firestore plumbing ----------
   const enc = (v) => (typeof v === "number" ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }) : { stringValue: String(v) });
   const toFields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
@@ -177,5 +193,5 @@
     return out;
   }
 
-  (root.TN = root.TN || {}).board = { SEASON, TABS, ready, computeStats, sane, rank, signIn, signedIn, signOut, uid, me, claim, push, list, nameProblem, api, fromDoc, toFields };
+  (root.TN = root.TN || {}).board = { SEASON, TABS, ready, computeStats, sane, rank, rankUps, signIn, signedIn, signOut, uid, me, claim, push, list, nameProblem, api, fromDoc, toFields };
 })(typeof self !== "undefined" ? self : globalThis);

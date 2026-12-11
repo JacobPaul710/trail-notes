@@ -783,9 +783,9 @@
       const seg = el("div", "seg"), pubB = el("button", "", "Public"), privB = el("button", "", "Private"), offB = el("button", "", "Offline");
       pubB.type = privB.type = offB.type = "button";
       let status = (listing && listing.offlineStatus) || "Offline";   // what managers see while you're offline
-      const lr = el("div", "plan-status"); lr.append(el("span", "small-label", "Status (your manager sees this)"));
+      const lr = el("div", "plan-status"); lr.append(el("span", "small-label", "Status"));
       const stRow = el("div", "seg"); stRow.style.flexWrap = "wrap";
-      const stBtns = ["Busy", "Vacation", "Day off", "Personal", "Traveling"].map((t) => { const q = el("button", "", t); q.type = "button"; q.addEventListener("click", () => { status = status === t ? "Offline" : t; paintStatus(); }); stRow.append(q); return q; });
+      const stBtns = ["Vacation", "Busy", "Personal"].map((t) => { const q = el("button", "", t); q.type = "button"; q.addEventListener("click", () => { status = status === t ? "Offline" : t; paintStatus(); }); stRow.append(q); return q; });
       const paintStatus = () => stBtns.forEach((q) => q.classList.toggle("on", q.textContent === status));
       paintStatus(); lr.append(stRow);
       const info = el("p", "plan-sub balanced"), msg = el("p", "plan-sub");
@@ -795,8 +795,8 @@
         const changed = vis !== saved;
         lr.hidden = vis !== "offline" || !changed;
         const asWho = saved === "public" && ((listing && listing.name) || nameIn.value.trim()) ? ` as ${(listing && listing.name) || nameIn.value.trim()}${(myContact || contactIn.value.trim()) ? `, ${myContact || contactIn.value.trim()}` : ""}` : "";
-        info.textContent = !changed ? (saved === "offline" ? `You're offline${listing.offlineStatus && listing.offlineStatus !== "Offline" ? ` (${listing.offlineStatus})` : ""}. Your location isn't shared.` : `Your ${saved} profile is active on the map${asWho}.`)
-          : vis === "offline" ? "You'll be off the map and your location won't be shared until you switch back."
+        info.textContent = !changed ? (saved === "offline" ? "Your location will not show on the map until you switch back to Public or Private." : `Your ${saved} profile is active on the map${asWho}.`)
+          : vis === "offline" ? "Your location will not show on the map until you switch back to Public or Private."
           : vis === "public" ? "Other scouts will see your name and can tap it to get your contact info." : "Other scouts will see \"Private scout\" in a rough spot. Your name and contact stay hidden.";
         ln.hidden = lc.hidden = !(changed && vis === "public");   // the form only shows when there's something to save
         save.hidden = !changed;
@@ -815,7 +815,7 @@
           try { localStorage.setItem("tn-offline", vis === "offline" ? "1" : "0"); } catch (e) { /* ignore */ }
           await TN.zones.setOffline(vis === "offline" ? status : "");
           try { if (vis === "public") localStorage.setItem("tn-nearby-name", nameIn.value.trim()); } catch (e) { /* ignore */ }
-          notice("Saved", !pos ? "Saved. Turn on location for this app to show on the map." : vis === "offline" ? "You're offline. Your location isn't shared." : vis === "public" ? "Your public profile is active on the map." : "Your profile is now private.", undefined, renderNearby);
+          notice("Saved", !pos ? "Saved. Turn on location for this app to show on the map." : vis === "offline" ? "Your location will not show on the map until you switch back to Public or Private." : vis === "public" ? "Your public profile is active on the map." : "Your profile is now private.", undefined, renderNearby);
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }
         save.disabled = false;
       });

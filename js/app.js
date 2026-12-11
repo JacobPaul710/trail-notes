@@ -176,7 +176,7 @@
 
   function show(view) {
     state.view = view;
-    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby", "poi", "bug"]) $(`view-${v}`).hidden = v !== view;
+    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby", "poi", "bug", "faq"]) $(`view-${v}`).hidden = v !== view;
     window.scrollTo(0, 0);
   }
 
@@ -3617,7 +3617,8 @@
       for (const c of state.cards.values()) if (c.finishedAt || c.updatedAt) { c.updatedAt = Date.now(); await db.put("areacards", c); }   // so the trails sync again with the new vehicle
       renderSync().catch(() => {});
     });
-    $("help-btn").addEventListener("click", () => notice("FAQ", "This feature is in development."));
+    $("help-btn").addEventListener("click", () => { setDrawer(false); TN.faq.render($("faq-body")); show("faq"); });
+    $("faq-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     $("report-btn").addEventListener("click", openBugForm);
     $("bug-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     // Checking for the latest version: the visible "Check for updates" button in the menu, and the invisible tap area over the version number.

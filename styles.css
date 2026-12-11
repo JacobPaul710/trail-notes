@@ -852,3 +852,9 @@ html.drawer-open, html.drawer-open body { overflow: hidden; overscroll-behavior:
 #scrim { touch-action: none; }
 
 #admin-btn { border-left: 4px solid color-mix(in srgb, var(--bug-c) 65%, var(--line)); }
+
+.faq-search { width: 100%; box-sizing: border-box; min-height: 46px; margin: 10px 0 14px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--btn-line, var(--line)); background: var(--card); color: var(--text); font: inherit; font-size: 16px; }
+.faq-topic { margin: 18px 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: left; }
+.faq-item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 8px; padding: 0 14px; text-align: left; }
+.faq-item summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; font-size: 15px; cursor: pointer; }
+.faq-item p { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: var(--text); }

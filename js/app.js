@@ -241,8 +241,11 @@
   const drive = TN.drive;
 
   function syncName(area, card) {
-    const clean = String(area.name).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
-    return `${clean} - ${String(card.number).padStart(4, "0")}.json`;
+    const clean = String(card.name || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);   // the trail's own name; the area is inside the file
+    // two locations can both have a trail 0006: then (and only then) the location goes on the end so one never overwrites the other
+    const shared = state.areas.some((x) => x.id !== area.id && (x.trails || []).some((t) => t.number === card.number));
+    const where = shared ? ` (${String(area.name).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim()})` : "";
+    return `${String(card.number).padStart(4, "0")}${clean ? ` - ${clean}` : ""}${where}.json`;
   }
 
   // Everything Trail Engine needs to know about one trail.
@@ -3684,7 +3687,7 @@
         const label = theirs.join(".");
         if (askedFor === label || !$("sheet-wrap").hidden || rec) return;   // asked once since the app was opened
         askedFor = label;
-        if (!(await askYesNo(`Version ${label} detected`, "Update now?"))) return;
+        if (!(await askYesNo("New version detected", `Version ${label} detected. Update now?`))) return;
         verBusy = true;
         try {
           toast("Updating…", true);

@@ -18,7 +18,6 @@
     const spot = make("div", "tour-spot"), ring = make("div", "tour-ring"), pulse = make("div", "tour-ring tour-pulse");
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "tour-arrow");
-    const tap = make("div", "tour-tap");
     const card = make("div", "tour-card");
     const head = make("div", "tour-title"), body = make("div", "tour-text");
     const foot = make("div", "tour-foot");
@@ -27,11 +26,14 @@
     const next = make("button", "tour-next"); next.type = "button";
     foot.append(skip, dots, next);
     card.append(head, body, foot);
-    wrap.append(spot, ring, pulse, svg, tap, card);
+    wrap.append(spot, ring, pulse, svg, card);
     document.body.append(wrap);
 
     let i = 0, busy = false;
+    let glowing = null;
+    const unglow = () => { if (glowing) glowing.classList.remove("tour-glow"); glowing = null; };
     const finish = async () => {
+      unglow();
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", place);
       wrap.remove();
@@ -47,22 +49,20 @@
       const r = target.getBoundingClientRect(), m = 6, vw = window.innerWidth, vh = window.innerHeight;
       const L = Math.max(4, r.left - m), T = Math.max(4, r.top - m), W = Math.min(vw - 8, r.width + 2 * m), H = r.height + 2 * m;
       for (const e of [spot, ring, pulse]) Object.assign(e.style, { left: `${L}px`, top: `${T}px`, width: `${W}px`, height: `${H}px` });
-      const above = T + H / 2 > vh * 0.5;                          // target low on screen: tip goes on top
-      card.style.top = above ? "calc(env(safe-area-inset-top, 0px) + 12px)" : "auto";
-      card.style.bottom = above ? "auto" : "calc(env(safe-area-inset-bottom, 0px) + 12px)";
+      const above = T + H / 2 > vh * 0.5;                          // target low on screen: tip goes above it
+      const ch = card.offsetHeight, gap = 38;
+      const top = above ? Math.max(12, T - gap - ch) : Math.min(vh - ch - 12, T + H + gap);
+      card.style.top = `${top}px`; card.style.bottom = "auto";
       const cr = card.getBoundingClientRect();
       const cx = Math.min(Math.max(L + W / 2, 24), vw - 24);
       const sx = Math.min(Math.max(cx, cr.left + 28), cr.right - 28), sy = above ? cr.bottom : cr.top;
-      const ty = above ? T - 2 : T + H + 2, dir = above ? 1 : -1;  // arrow runs from the card to the ring
-      const bend = Math.max(30, Math.abs(ty - sy) * 0.45);
+      const ty = above ? T : T + H, dir = above ? 1 : -1;          // the arrow runs from the card to the ring
+      const bend = Math.max(8, Math.abs(ty - sy) * 0.4);
       svg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
       svg.textContent = "";
-      const line = document.createElementNS(NS, "path");
-      line.setAttribute("d", `M${sx} ${sy} C${sx} ${sy + dir * bend} ${cx} ${ty - dir * bend} ${cx} ${ty}`);
-      const head2 = document.createElementNS(NS, "path");
-      head2.setAttribute("d", `M${cx - 9} ${ty - dir * 13} L${cx} ${ty} L${cx + 9} ${ty - dir * 13}`);
-      svg.append(line, head2);
-      tap.style.left = `${cx - 14}px`; tap.style.top = `${T + H / 2 - 14}px`;
+      const arrow = document.createElementNS(NS, "path");   // one path: the line and its head, so they always meet
+      arrow.setAttribute("d", `M${sx} ${sy} C${sx} ${sy + dir * bend} ${cx} ${ty - dir * bend} ${cx} ${ty} M${cx - 9} ${ty - dir * 13} L${cx} ${ty} L${cx + 9} ${ty - dir * 13}`);
+      svg.append(arrow);
     }
 
     async function show() {
@@ -73,15 +73,21 @@
       if (!t) { busy = false; if (i < steps.length - 1) { i++; return show(); } return finish(); }
       t.scrollIntoView({ block: "center" });
       await wait(380);                                             // let the menu or the scroll settle
+      unglow();
+      const g = s.also && s.also();
+      if (g) { g.classList.add("tour-glow"); glowing = g; }
       head.textContent = s.title; body.textContent = s.text;
       dots.textContent = "";
-      steps.forEach((_, k) => dots.append(make("span", k === i ? "tour-dot on" : "tour-dot")));
+      steps.forEach((_, k) => { const d = make("button", k === i ? "tour-dot on" : "tour-dot"); d.type = "button"; d.setAttribute("aria-label", `Step ${k + 1} of ${steps.length}`); d.addEventListener("click", () => { if (!busy && k !== i) { i = k; show(); } }); dots.append(d); });
       next.textContent = i === steps.length - 1 ? "Done" : "Next";
       card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
       place();
       busy = false;
     }
     window.addEventListener("resize", place);
+    let sx0 = null;   // swipe the card right to go back one step
+    card.addEventListener("touchstart", (e) => { sx0 = e.touches[0].clientX; }, { passive: true });
+    card.addEventListener("touchend", (e) => { if (sx0 === null) return; const dx = e.changedTouches[0].clientX - sx0; sx0 = null; if (dx > 60 && i > 0 && !busy) { i--; show(); } }, { passive: true });
     next.addEventListener("click", () => { if (busy) return; if (i < steps.length - 1) { i++; show(); } else finish(); });
     skip.addEventListener("click", finish);
     await show();

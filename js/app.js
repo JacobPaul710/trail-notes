@@ -318,6 +318,9 @@
 
   const isWaiting = (c) => !!c.updatedAt && isFinished(c) && (!c.syncedAt || c.updatedAt > c.syncedAt);   // only trails you've finished (completed or marked not completed) go to Drive
 
+  // "Thu 12-10-26 4:57 PM"
+  const syncStamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, "0"); return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${z(d.getMonth() + 1)}-${z(d.getDate())}-${String(d.getFullYear()).slice(2)} ${new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
+
   async function renderSync(all) {
     all = all || (await db.all("areacards"));
     const waiting = all.filter(isWaiting).length;
@@ -326,6 +329,7 @@
     const btn = $("sync-btn");
     state.syncWaiting = waiting;
     if (state.syncing) return;
+    $("sync-progress").hidden = true;
     const who = drive.account();
     if (!$("sync-dot").classList.contains("link-dot")) $("sync-dot").replaceWith(Object.assign(el("span", "link-dot"), { id: "sync-dot" }));
     const dot = $("sync-dot");
@@ -340,13 +344,13 @@
       btn.textContent = "Sign in";
       btn.disabled = !on;
     } else if (state.syncError) {
-      title.textContent = waiting ? `${plural(waiting, "trail", "trails")} to sync` : "Sync problem";
+      title.textContent = waiting ? `${plural(waiting, "trail", "trails")} waiting to sync` : "Sync problem";
       dot.className = "link-dot bad";
       $("sync-sub").textContent = `Sync problem: ${state.syncError}`;
       btn.textContent = "Try again";
       btn.disabled = !on;
     } else if (waiting) {
-      title.textContent = `${plural(waiting, "trail", "trails")} to sync`;
+      title.textContent = `${plural(waiting, "trail", "trails")} waiting to sync`;
       dot.className = "link-dot idle";
       $("sync-sub").textContent = on ? "" : "They'll send when you have signal";
       btn.textContent = "Sync";
@@ -358,9 +362,9 @@
       btn.textContent = "Sync";
       btn.disabled = !on;
     } else {
-      title.textContent = "Up to date - completed trails synced";
+      title.textContent = "All completed trails synced.";
       dot.className = "link-dot ok";
-      $("sync-sub").textContent = last ? `Trail data last synced ${dayClock(last)}`.replace(/\n/g, " ") : "";
+      $("sync-sub").textContent = last ? `Last synced ${syncStamp(last)}` : "";
       btn.textContent = "Sync";
       btn.disabled = !on;
     }
@@ -1054,11 +1058,18 @@
     return out;
   }
 
+  async function nothingToSync(all) {
+    all = all || (await db.all("areacards"));
+    const any = all.some((c) => !!c.updatedAt && isFinished(c));
+    notice(any ? "Up to date" : "Nothing to sync", any ? "All completed trails synced." : "No completed trails found.");
+  }
+
   async function runSync(quiet, tapped) {
     if (state.syncing) return;
     if (!navigator.onLine) { if (!quiet) notice("Device is offline", "Sync when you have signal."); return; }
     if (!drive.tokenValid()) {
-      if (quiet) return;               // never yank you out of the app on its own
+      if (quiet) return;
+      if (tapped && !(await db.all("areacards")).some(isWaiting) && !((await db.get("kv", "offpois")) || []).some((p) => !p.syncedAt)) { await nothingToSync(); return; }   // nothing to upload: no need to renew the sign-in               // never yank you out of the app on its own
       if (drive.account() && !sessionStorage.getItem("tn-quiet-sync")) { sessionStorage.setItem("tn-quiet-sync", "1"); drive.signIn(false, true); return; }   // already known: renew quietly, no account page
       sessionStorage.removeItem("tn-quiet-sync");
       drive.signIn(true);              // Google asks once, then sends you straight back and it syncs
@@ -1078,14 +1089,17 @@
       }
       boardPush().catch(() => {});
       await renderSync(all);
-      if (tapped) { const any = all.some((c) => !!c.updatedAt && isFinished(c)); notice(any ? "Up to date" : "Nothing to sync", any ? "Completed trails synced." : "No completed trails found."); }
+      if (tapped) await nothingToSync(all);
       return;
     }
     const photosSent = quiet ? 0 : await poiPhotoStep();
     state.syncing = true;
     state.syncError = "";
     $("sync-btn").disabled = true;
-    $("sync-sub").textContent = `Syncing ${plural(todo.length, "trail", "trails")}…`;
+    const prog = $("sync-progress");
+    $("sync-title").textContent = `Syncing 0 of ${todo.length} trails`;
+    $("sync-sub").textContent = "";
+    prog.hidden = false; prog.firstElementChild.style.width = "0%";
     $("sync-dot").replaceWith(Object.assign(loader(true), { id: "sync-dot" }));
     try {
       const files = todo.map((card) => {
@@ -1095,6 +1109,8 @@
       await drive.upload(files, async (i) => {
         const c = files[i].card;
         await db.put("areacards", { ...c, syncedAt: Date.now() });   // keeps updatedAt, so it isn't "waiting" any more
+        $("sync-title").textContent = `Syncing ${i + 1} of ${todo.length} trails`;
+        prog.firstElementChild.style.width = `${Math.round(((i + 1) / todo.length) * 100)}%`;
       });
       await db.put("kv", Date.now(), "lastSync");
       await syncPoiFiles(files.map((f) => f.card));
@@ -1420,7 +1436,7 @@
     // is it still linked? green = read fine last time; red = couldn't read it; amber = not checked yet
     const dot = $("sheet-dot");
     dot.className = `link-dot ${state.sheetError ? "bad" : state.sheetCheckedAt ? "ok" : "idle"}`;
-    $("sheet-state").textContent = "Trail List";
+    $("sheet-state").textContent = "";
     $("sheet-checked").textContent = state.sheetError
       ? `Can't be read. ${state.sheetError}`
       : state.sheetCheckedAt ? `Checked ${dayClock(state.sheetCheckedAt)}${navigator.onLine ? "" : " · offline now"}` : "Not checked yet";
@@ -3582,17 +3598,16 @@
       const home = async () => { setDrawer(false); if (state.view !== "areas") show("areas"); await pause(150); };
       const menu = async () => { setDrawer(true); await pause(350); };
       return [
-        { el: () => document.querySelector("#view-areas .menu-btn"), title: "Your menu", text: "Everything else lives here: Hall of Scouts, Plan a trip, Google Drive and settings.", before: home },
+        { el: () => document.querySelector("#view-areas .menu-btn"), title: "Your menu", text: "Open it to reach Hall of Scouts, Plan a trip, Nearby scouts, Zone control and more.", before: home },
         { el: () => $("locations-panel"), title: "Your locations", text: "Tap a location to see its trails and start one.", before: home },
-        { el: () => document.querySelector(".sync-bar"), title: "Sync", text: "Finished trails go to your Google Drive when you tap Sync.", before: home },
-        { el: () => $("hall-open"), title: "Hall of Scouts", text: "See how you and the other scouts rank.", before: menu },
-        { el: () => $("plan-btn"), title: "Plan a trip", text: "Enter your ZIP code and time to see which locations fit.", before: menu },
-        { el: () => document.querySelector(".drive-card"), title: "Google Drive", text: "Sign in here so your finished trails are backed up.", before: menu },
+        { el: () => document.querySelector(".sync-bar"), also: () => $("sync-btn"), title: "Sync", text: "Finished trails go to your Google Drive when you tap Sync.", before: home },
+        { el: () => $("hall-open"), title: "Hall of Scouts", text: "See how you rank among other scouts on your team.", before: menu },
+        { el: () => $("plan-btn"), title: "Plan a trip", text: "Enter your zip code and available time to work, to be assigned a zone by your manager.", before: menu },
         { el: () => $("report-btn"), title: "Report bug", text: "Something not working? Tell us here.", before: menu },
+        { el: () => document.querySelector(".drive-card"), title: "Google Drive", text: "Sign in to Google Drive here to sync your completed trails.", before: menu },
       ];
     };
     const runTour = () => TN.tour.start(tourSteps(), () => { setDrawer(false); try { localStorage.setItem("tn-tour-done", "1"); } catch (e) { /* ignore */ } });
-    $("tour-btn").addEventListener("click", async () => { setDrawer(false); await new Promise((r) => setTimeout(r, 250)); runTour(); });
     let tourSeen = false; try { tourSeen = localStorage.getItem("tn-tour-done") === "1"; } catch (e) { /* ignore */ }
     if (!tourSeen) setTimeout(() => { if (state.view === "areas" && $("sheet-wrap").hidden && !TN.tour.running()) runTour(); }, 1500);
     $("admin-btn").addEventListener("click", () => {
@@ -3664,9 +3679,10 @@
     const toHall = sessionStorage.getItem("tn-hall-return") === "1";
     if (toHall && back) { sessionStorage.removeItem("tn-hall-return"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); applyHallTheme(); show("hall"); renderHall(); }
     if (back === "signed-in") {
+      const renewed = sessionStorage.getItem("tn-quiet-sync") === "1";   // a quiet renewal from Sync: no pop-up
       sessionStorage.removeItem("tn-quiet-sync");
       drive.fetchAccount().catch(() => {}).then(() => {
-        if (!toHall) { const who = (drive.account() || "").replace(/^./, (c) => c.toUpperCase()); notice("Successfully signed in", who ? `Signed in to Google as ${who}` : "Signed in to Google."); }
+        if (!toHall && !renewed) { const who = (drive.account() || "").replace(/^./, (c) => c.toUpperCase()); notice("Successfully signed in", who ? `Signed in to Google as ${who}` : "Signed in to Google."); }
         return renderSync();
       }).then(() => runSync(false));
     }

@@ -850,3 +850,5 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .drawer { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 html.drawer-open, html.drawer-open body { overflow: hidden; overscroll-behavior: none; }
 #scrim { touch-action: none; }
+
+#admin-btn { border-left: 4px solid color-mix(in srgb, var(--bug-c) 65%, var(--line)); }

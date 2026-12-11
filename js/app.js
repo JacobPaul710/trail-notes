@@ -240,13 +240,15 @@
 
   const drive = TN.drive;
 
-  function syncName(area, card) {
+  /** "0006 - Eagle Rock Loop" (the location goes on the end only when two locations share a trail number). */
+  function trailBase(area, card) {
     const clean = String(card.name || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);   // the trail's own name; the area is inside the file
     // two locations can both have a trail 0006: then (and only then) the location goes on the end so one never overwrites the other
     const shared = state.areas.some((x) => x.id !== area.id && (x.trails || []).some((t) => t.number === card.number));
     const where = shared ? ` (${String(area.name).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim()})` : "";
-    return `${String(card.number).padStart(4, "0")}${clean ? ` - ${clean}` : ""}${where}.json`;
+    return `${String(card.number).padStart(4, "0")}${clean ? ` - ${clean}` : ""}${where}`;
   }
+  const syncName = (area, card) => `${trailBase(area, card)}.json`;
 
   // Everything Trail Engine needs to know about one trail.
   function syncPayload(area, card) {
@@ -274,23 +276,31 @@
     };
   }
 
-  // ---- POI files: one small text file per POI, in "Trail Notes / POIs / <day>" ----
+  // ---- POI files: one small text file per POI, in "Trail Notes / <trail> / POIs" ----
   const dayName = (ms) => { const d = new Date(ms), t = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${t(d.getMonth() + 1)}-${t(d.getDate())}`; };
   const usDate = (ms) => { const d = new Date(ms), t = (n) => String(n).padStart(2, "0"); return `${t(d.getMonth() + 1)}-${t(d.getDate())}-${d.getFullYear()}`; };
   /** Every POI on the phone with its file name worked out (repeat names get 2, 3…, in the order they were made, per day), so a re-sync rewrites the same files. */
   window.TN = window.TN || {}; TN.poiFiles = () => allPoiFiles();
   async function allPoiFiles() {
-    const rows = [];
+    const rows = [], finished = [];
     for (const c of await db.all("areacards")) {
       if (!isFinished(c)) continue;
-      const area = state.areas.find((x) => x.id === c.area) || { name: c.area || "" };
-      (c.pois || []).forEach((p, i) => rows.push({ key: `${c.area}#${c.number}#${i}`, cardKey: `${c.area}#${c.number}`, at: p.at || c.finishedAt || 0, type: p.type, name: p.note || "", trail: c.name || `Trail ${c.number}`, zone: area.name || "" }));
+      const area = state.areas.find((x) => x.id === c.area) || { id: c.area, name: c.area || "" };
+      const folder = trailBase(area, c);
+      (c.pois || []).forEach((p, i) => rows.push({ key: `${c.area}#${c.number}#${i}`, cardKey: `${c.area}#${c.number}`, at: p.at || c.finishedAt || 0, type: p.type, name: p.note || "", trail: c.name || `Trail ${c.number}`, zone: area.name || "", folder }));
+      finished.push({ folder, windows: (c.segments || []).filter((g) => g.start).map((g) => [g.start, g.end || g.start]).concat(c.finishedAt && !(c.segments || []).length ? [[c.finishedAt, c.finishedAt]] : []) });
     }
-    for (const p of (await db.get("kv", "offpois")) || []) rows.push({ key: `off#${p.id}`, off: p, at: p.at || Number(p.id) || 0, type: p.type, name: p.name || "", desc: p.desc || "", coords: p.coords, trail: "", zone: "" });
+    // An off-trail POI goes with the trail whose time on the trail is closest to when the POI was added (inside it counts as zero).
+    const nearest = (at) => {
+      let best = null, bestGap = Infinity;
+      for (const t of finished) for (const [a0, a1] of t.windows) { const gap = at < a0 ? a0 - at : at > a1 ? at - a1 : 0; if (gap < bestGap) { bestGap = gap; best = t; } }
+      return best ? best.folder : "Off-trail";
+    };
+    for (const p of (await db.get("kv", "offpois")) || []) { const at = p.at || Number(p.id) || 0; rows.push({ key: `off#${p.id}`, off: p, at, type: p.type, name: p.name || "", desc: p.desc || "", coords: p.coords, trail: "", zone: "", folder: nearest(at) }); }
     rows.sort((x, y) => x.at - y.at || String(x.key).localeCompare(String(y.key)));
     const seen = new Map();
     for (const r of rows) {
-      r.day = dayName(r.at);
+      r.day = r.folder;   // the trail's folder (the file names only need to be unique inside it)
       const base = (r.name || r.type || "POI").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() || "POI";
       const k = `${r.day}|${base.toLowerCase()}`;
       const n = (seen.get(k) || 0) + 1; seen.set(k, n);
@@ -309,7 +319,7 @@
       const keys = new Set((sentCards || []).map((c) => `${c.area}#${c.number}`));
       const rows = (await allPoiFiles()).filter((r) => r.off ? !r.off.syncedAt : keys.has(r.cardKey));
       if (!rows.length) return 0;
-      const res = await drive.uploadPoiFiles(rows.map((r) => ({ day: r.day, name: r.file, text: r.text })));
+      const res = await drive.uploadPoiFiles(rows.map((r) => ({ folder: r.folder, day: r.day, name: r.file, text: r.text })));
       const bad = new Set(res.failed.map((f) => `${f.day}|${f.name}`));
       const sent = new Set(rows.filter((r) => !bad.has(`${r.day}|${r.file}`)).map((r) => r.key));
       const off = ((await db.get("kv", "offpois")) || []).map((p) => (sent.has(`off#${p.id}`) ? { ...p, syncedAt: Date.now() } : p));
@@ -3262,10 +3272,11 @@
     body.classList.add("sheet-body");
     $("sheet-close").hidden = !!opts.noClose;
     $("sheet-wrap").classList.toggle("center", !!opts.center);
-    sheetReturn = document.activeElement;
+    sheetReturn = opts.noFocus ? null : document.activeElement;   // noFocus: no button gets selected (no gold outline) and none is re-selected on close
     $("sheet-wrap").hidden = false;
     const first = body.querySelector("button, textarea, input");
-    if (first && !opts.noClose) first.focus({ preventScroll: true });
+    if (first && !opts.noClose && !opts.noFocus) first.focus({ preventScroll: true });
+    if (opts.noFocus && document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
   // The wheel on top of the page (waiting screens). body = the .processing block with the wheel, text, Cancel.
   function openWheel(body) {
@@ -3674,7 +3685,7 @@
       let done = false;
       const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
       no.addEventListener("click", () => finish(false)); yes.addEventListener("click", () => finish(true));
-      row.append(no, yes); body.append(row); openSheet(title, body, { center: true });
+      row.append(no, yes); body.append(row); openSheet(title, body, { center: true, noFocus: true });
       $("sheet-close").addEventListener("click", () => { if (!done) { done = true; resolve(false); } }, { once: true });
     });
     async function offerUpdate() {
@@ -3687,7 +3698,7 @@
         const label = theirs.join(".");
         if (askedFor === label || !$("sheet-wrap").hidden || rec) return;   // asked once since the app was opened
         askedFor = label;
-        if (!(await askYesNo("New version detected", `Version ${label} detected. Update now?`))) return;
+        if (!(await askYesNo("Update available", `Version ${label} is ready to install. Update now?`))) return;
         verBusy = true;
         try {
           toast("Updating…", true);

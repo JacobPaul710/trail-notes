@@ -230,16 +230,16 @@
     return out;
   }
 
-  /** One text file per POI, in "Trail Notes / POIs / <day>", next to "POI photos". items = [{ day: "2026-06-21", name: "Water crossing 2.txt", text }]. Returns { sent, failed }. */
+  /** One text file per POI, in "Trail Notes / <trail> / POIs". items = [{ folder: "0006 - Eagle Rock Loop", name: "Water crossing 2.txt", text }]. Returns { sent, failed }. */
   async function uploadPoiFiles(items, onEach) {
     const out = { sent: 0, failed: [] };
-    let top = null; const days = new Map();
+    let root = null; const dirs = new Map();
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       try {
-        if (!top) top = await subfolder(await folderId(), "POIs");
-        if (!days.has(it.day)) days.set(it.day, await subfolder(top, it.day));
-        await putFile(days.get(it.day), it.name, it.text, "text/plain");
+        if (!root) root = await folderId();
+        if (!dirs.has(it.folder)) dirs.set(it.folder, await subfolder(await subfolder(root, it.folder), "POIs"));   // Trail Notes / <trail> / POIs
+        await putFile(dirs.get(it.folder), it.name, it.text, "text/plain");
         out.sent++;
         onEach && onEach(i);
       } catch (e) {

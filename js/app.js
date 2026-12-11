@@ -1851,12 +1851,13 @@
     try {
       res = await fetch(parse.csvUrl(sheet, tab), { credentials: "omit" });
     } catch (e) {
-      throw new Error("Device is offline. Try again when you have signal.");
+      // The device says it is online, so this is almost always a private sheet (Google answers it with a sign-in page the browser refuses to read).
+      throw new Error("This sheet is set to private. Please review the permissions on this sheet and try again.");
     }
     const type = res.headers.get("content-type") || "";
     if (tab && (res.status === 400 || res.status === 404)) throw new Error("Tab not found in the Trail List sheet.");
     if (!res.ok || /html/i.test(type)) {
-      throw new Error("Trail List sheet is private. Ask the owner for access.");
+      throw new Error("This sheet is set to private. Please review the permissions on this sheet and try again.");
     }
     return parse.parseCSV(await res.text());
   }

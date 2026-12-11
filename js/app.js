@@ -3576,6 +3576,25 @@
     });
     document.addEventListener("tn-drawer-open", refreshUpdateBtn);
     refreshUpdateBtn();
+    // Guided tour: runs once on first launch; "Show tutorial" in the menu replays it.
+    const tourSteps = () => {
+      const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+      const home = async () => { setDrawer(false); if (state.view !== "areas") show("areas"); await pause(150); };
+      const menu = async () => { setDrawer(true); await pause(350); };
+      return [
+        { el: () => document.querySelector("#view-areas .menu-btn"), title: "Your menu", text: "Everything else lives here: Hall of Scouts, Plan a trip, Google Drive and settings.", before: home },
+        { el: () => $("locations-panel"), title: "Your locations", text: "Tap a location to see its trails and start one.", before: home },
+        { el: () => document.querySelector(".sync-bar"), title: "Sync", text: "Finished trails go to your Google Drive when you tap Sync.", before: home },
+        { el: () => $("hall-open"), title: "Hall of Scouts", text: "See how you and the other scouts rank.", before: menu },
+        { el: () => $("plan-btn"), title: "Plan a trip", text: "Enter your ZIP code and time to see which locations fit.", before: menu },
+        { el: () => document.querySelector(".drive-card"), title: "Google Drive", text: "Sign in here so your finished trails are backed up.", before: menu },
+        { el: () => $("report-btn"), title: "Report bug", text: "Something not working? Tell us here.", before: menu },
+      ];
+    };
+    const runTour = () => TN.tour.start(tourSteps(), () => { setDrawer(false); try { localStorage.setItem("tn-tour-done", "1"); } catch (e) { /* ignore */ } });
+    $("tour-btn").addEventListener("click", async () => { setDrawer(false); await new Promise((r) => setTimeout(r, 250)); runTour(); });
+    let tourSeen = false; try { tourSeen = localStorage.getItem("tn-tour-done") === "1"; } catch (e) { /* ignore */ }
+    if (!tourSeen) setTimeout(() => { if (state.view === "areas" && $("sheet-wrap").hidden && !TN.tour.running()) runTour(); }, 1500);
     $("admin-btn").addEventListener("click", () => {
       setDrawer(false);
       if (prompt("Password") !== "JPS") return;

@@ -17,7 +17,12 @@
   async function check() {
     const res = await B().api(`accounts/${B().uid()}`);
     if (res.status === 404) { keep(null); return { state: "none", account: null }; }
-    if (!res.ok) throw new Error(`Couldn't check your account (error ${res.status}). Try again.`);
+    if (!res.ok) {
+      let why = ""; try { const j = await res.json(); why = String((j.error && (j.error.status || j.error.message)) || "").slice(0, 60); } catch (e) { /* ignore */ }
+      const err = new Error(`Couldn't check your account (error ${res.status}${why ? `: ${why}` : ""}). Try again.`);
+      if (res.status === 401) err.code = "AUTH";   // the sign-in ran out: ask for it again instead of showing an error
+      throw err;
+    }
     const a = B().fromDoc(await res.json());
     const state = a.status === "suspended" || a.status === "removed" ? a.status : "active";
     keep({ uid: B().uid(), status: state, first: a.first || "", last: a.last || "", at: Date.now() });

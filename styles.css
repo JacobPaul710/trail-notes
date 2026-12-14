@@ -891,3 +891,6 @@ body.gated .back-btn, body.gated .menu-btn { display: none !important; }
 .title-ico { width: 22px; height: 22px; margin-left: 8px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pack-lines { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; color: var(--muted); }
 .pack-total { gap: 4px; }
+.manage-accts { border-left: 4px solid color-mix(in srgb, var(--bug-c) 65%, var(--line)); }
+.manage-accts small { color: color-mix(in srgb, var(--bug-c) 55%, var(--muted)); letter-spacing: .06em; }
+.manage-accts { border: 1px solid color-mix(in srgb, var(--bug-c) 45%, var(--line)); border-left: 4px solid var(--bug-c); }

@@ -843,7 +843,12 @@
     let r;
     try { r = await TN.account.check(); } catch (e) {
       if (e.code === "AUTH") throw e;
-      put(note(e.message || "Couldn't check your account.")); const b = el("button", btnCls, "Try again"); b.type = "button"; b.addEventListener("click", retry); host.append(b); return false;
+      put(note(e.message || "Couldn't check your account."));
+      const again = () => (document.body.classList.contains("gated") ? enforceAccount() : retry());   // while locked, Try again checks again. It never opens Home.
+      const b = el("button", btnCls, "Try again"); b.type = "button"; b.addEventListener("click", again);
+      const so = el("button", hall ? "hall-btn" : "btn-ghost", "Sign out and start over"); so.type = "button";
+      so.addEventListener("click", () => { drive.signOut(); TN.board.signOut(); TN.account.forget(); again(); });
+      host.append(b, so); return false;
     }
     if (r.state === "active") return true;
     if (r.state !== "none") { put(note(TN.account.blockedText(r.state))); return false; }
@@ -1103,7 +1108,7 @@
         zc.append(row);
       }
       const h = el("h2", "", "ZONE CONTROL");
-      const ac = el("button", "plan-row stack", ""); ac.type = "button"; ac.append(el("strong", "", "MANAGE ACCOUNTS"), el("small", "", "SUSPEND OR REMOVE AN ACCOUNT"));
+      const ac = el("button", "plan-row stack manage-accts", ""); ac.type = "button"; ac.append(el("strong", "", "MANAGE ACCOUNTS"), el("small", "", "SUSPEND OR REMOVE AN ACCOUNT"));
       ac.addEventListener("click", renderAccounts);
       box.replaceChildren(h, sc, mc, zc, ac);
       Z.drawMap(mapBox, dots, Z.ZONES);

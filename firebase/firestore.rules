@@ -6,45 +6,77 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true
         && request.auth.token.email.lower() in ['trailnotes.admin@gmail.com', 'trailnotes.ops@gmail.com'];
     }
+    // Everyone who uses the online parts registers first (accounts/{uid}). Only an ACTIVE account gets in;
+    // a manager can Suspend (reversible) or Remove an account, which shuts it out of everything below at once.
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function member() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/accounts/$(request.auth.uid))
+        && get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.status == 'active';
+    }
+    match /accounts/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isManager());
+      // Registering: your own account, active, with your name, your verified email and the terms accepted.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.first is string && request.resource.data.first.size() > 0 && request.resource.data.first.size() <= 40
+        && request.resource.data.last is string && request.resource.data.last.size() > 0 && request.resource.data.last.size() <= 40
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.termsAt is number;
+      // You can fix your own name and report your own activity (last opened, version, minutes, which only go up); only a manager can change status.
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['first', 'last', 'lastOpenAt', 'appVersion', 'activeMinutes'])
+        && (!('activeMinutes' in request.resource.data) || request.resource.data.activeMinutes >= resource.data.get('activeMinutes', 0));
+      allow update: if isManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt'])
+        && request.resource.data.status in ['active', 'suspended', 'removed'];
+      allow delete: if false;
+    }
+    // Finished trails that count toward credits: add-only, so the count can't be lowered from the app.
+    match /ledger/{uid}/trails/{key} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if member() && request.auth.uid == uid && key.size() <= 80;
+      allow update, delete: if false;
+    }
     // A scout's trip plan: the scout writes their own; the scout and managers can read it.
     match /plans/{uid} {
-      allow read: if request.auth != null && (request.auth.uid == uid || isManager());
+      allow read: if (member() && request.auth.uid == uid) || isManager();
       // The scout can't choose their own zone; only a manager assigns one.
-      allow create: if request.auth != null && request.auth.uid == uid && !('assignedZone' in request.resource.data);
-      allow update: if request.auth != null && request.auth.uid == uid
+      allow create: if member() && request.auth.uid == uid && !('assignedZone' in request.resource.data);
+      allow update: if member() && request.auth.uid == uid
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedZone', 'assignedAt']);
       allow update: if isManager() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedZone', 'assignedAt']);
       allow delete: if false;
     }
     // Zones: managers only.
-    // Nearby scouts: everyone signed in can see the map entries. A private scout's name is never stored.
+    // Nearby scouts: every active account can see the map entries. A private scout's name is never stored.
     // Contact details can only be read while the scout is public (or by the scout).
     match /nearby/{uid} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read: if member() || isManager();
+      allow create, update: if member() && request.auth.uid == uid
         && (request.resource.data.visibility == 'public' || request.resource.data.name == '');
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
     match /nearbyContact/{uid} {
-      allow read: if request.auth != null && (request.auth.uid == uid
+      allow read: if member() && (request.auth.uid == uid
         || get(/databases/$(database)/documents/nearby/$(uid)).data.visibility == 'public');
-      allow create, update, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update, delete: if member() && request.auth.uid == uid;
     }
 
     match /zones/{zoneId} {
       allow read, write: if isManager();
     }
-    // Every signed-in scout can read the Hall of Scouts. Each scout can only write their own entry.
+    // Every active account can read the Hall of Scouts. Each scout can only write their own entry.
     match /scouts/{uid} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read: if member() || isManager();
+      allow create, update: if member() && request.auth.uid == uid
         && get(/databases/$(database)/documents/usernames/$(request.resource.data.username.lower())).data.uid == uid;
       allow delete: if false;
     }
     // A username can be claimed once, by whoever asks first, and never taken over.
     match /usernames/{name} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+      allow read: if member();
+      allow create: if member() && request.resource.data.uid == request.auth.uid
         && name == name.lower() && name.matches('[a-z0-9_]{3,16}');
       allow update, delete: if false;
     }

@@ -91,6 +91,7 @@
     if (code === "DOWN") return { title: "Sync unsuccessful", text: "Google Drive is unresponsive. Try again in a few minutes." };
     if (code === "DRIVE_FULL") return { title: "Sync unsuccessful", text: "Google Drive storage is full. Try again after storage is clear." };
     if (code === "AUTH") return { title: "Sync unsuccessful", text: "Google sign-in expired. Sign in again and resume syncing." };
+    if (code === "BAD_REPLY") return { title: "Sync unsuccessful", text: "Google sent an unexpected reply. Try again in a few minutes. Your trails are safe on your phone." };
     if (code === "PHOTO_STALL") return { title: "Photo upload timed out", text: "Check your signal and try again. Photos already uploaded are saved." };
     return null;
   }
@@ -109,7 +110,7 @@
         throw coded(e && e.name === "AbortError" ? "Sync timed out." : "Device is offline.", e && e.name === "AbortError" ? "TIMEOUT" : "OFFLINE");
       } finally { clearTimeout(timer); }
       if (res.status === 401) { del(KEY); throw coded("Sign in with Google again.", "AUTH"); }
-      if (res.ok) return res.json();
+      if (res.ok) { try { return await res.json(); } catch (e) { throw coded("Google sent an unexpected reply.", "BAD_REPLY"); } }
       let msg = "", reason = "";
       try { const j = (await res.json()).error; msg = j.message; reason = (j.errors && j.errors[0] && j.errors[0].reason) || ""; } catch (e) { /* ignore */ }
       const full = res.status === 403 && /storageQuotaExceeded|quotaExceeded/i.test(reason + msg) && !/rate/i.test(reason);

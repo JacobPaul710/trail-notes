@@ -1,0 +1,109 @@
+"use strict";
+// Accounts: everyone who uses the online parts (Hall, Plan a trip, Nearby scouts) registers once: first and last name, and agrees to the terms.
+// Firestore: accounts/{uid} = first, last, email, status ("active" | "suspended" | "removed"), termsAt, termsVersion, createdAt.
+// The database rules only let an active account read the map, the Hall and the plans; a manager can change status (Suspend / Remove).
+(function (root) {
+  const B = () => root.TN.board;
+  const KEY = "tn-account";
+  const TERMS_VERSION = "2026-12-13";
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } };
+  const keep = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } };
+
+  /** What this device last knew about this account ({ uid, status, first, last }), for use with no signal. */
+  const cached = () => read();
+
+  /** Look up this scout's account. Returns { state: "none" | "active" | "suspended" | "removed", account }. */
+  async function check() {
+    const res = await B().api(`accounts/${B().uid()}`);
+    if (res.status === 404) { keep(null); return { state: "none", account: null }; }
+    if (!res.ok) throw new Error("Couldn't check your account. Try again.");
+    const a = B().fromDoc(await res.json());
+    const state = a.status === "suspended" || a.status === "removed" ? a.status : "active";
+    keep({ uid: B().uid(), status: state, first: a.first || "", last: a.last || "", at: Date.now() });
+    return { state, account: a };
+  }
+
+  const nameProblem = (n) => (String(n || "").trim().length >= 1 && String(n).trim().length <= 40 ? "" : "Enter your first and last name.");
+
+  /** Create the account. Returns "" on success, or the reason. */
+  async function register({ first, last, email }) {
+    if (nameProblem(first) || nameProblem(last)) return "Enter your first and last name.";
+    const now = Date.now();
+    const fields = B().toFields({ first: first.trim(), last: last.trim(), email: String(email || "").toLowerCase(), status: "active", termsAt: now, termsVersion: TERMS_VERSION, createdAt: now });
+    const res = await B().api(`accounts/${B().uid()}?currentDocument.exists=false`, { method: "PATCH", body: JSON.stringify({ fields }) });
+    if (res.status === 409 || res.status === 412) return "";   // already created (a retry)
+    if (!res.ok) return "Couldn't create your account. Try again.";
+    keep({ uid: B().uid(), status: "active", first: first.trim(), last: last.trim(), at: now });
+    return "";
+  }
+
+  /** Managers: everyone who has registered. */
+  async function list() {
+    const out = [];
+    let token = "";
+    for (let i = 0; i < 10; i++) {
+      const res = await B().api(`accounts?pageSize=300${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`);
+      if (!res.ok) throw new Error("Couldn't load accounts.");
+      const j = await res.json();
+      for (const d of j.documents || []) out.push({ ...B().fromDoc(d), id: String(d.name || "").split("/").pop() });
+      token = j.nextPageToken || "";
+      if (!token) break;
+    }
+    return out;
+  }
+
+  /** Managers: Suspend (reversible), Restore, or Remove (locks the account out for good). */
+  async function setStatus(uid, status) {
+    if (!["active", "suspended", "removed"].includes(status)) throw new Error("Unknown status.");
+    const res = await B().api(`accounts/${uid}?updateMask.fieldPaths=status&updateMask.fieldPaths=statusAt&currentDocument.exists=true`, { method: "PATCH", body: JSON.stringify({ fields: B().toFields({ status, statusAt: Date.now() }) }) });
+    if (!res.ok) throw new Error("Couldn't change that account. Try again.");
+  }
+
+
+  // ---- Activity: last opened, app version, and minutes the app has been showing on screen. Managers see it in Manage accounts; the Terms and Privacy Policy say so. ----
+  const ACT = "tn-active-ms", TOUCH = "tn-touch-at";
+  let shownSince = 0;
+  const num = (k) => { try { return Number(localStorage.getItem(k) || 0) || 0; } catch (e) { return 0; } };
+  const put = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { /* ignore */ } };
+  /** Count time while the app is on screen. Call once at start; it listens for the screen going away and coming back. */
+  function trackActive(doc) {
+    const visible = () => doc.visibilityState === "visible";
+    shownSince = visible() ? Date.now() : 0;
+    doc.addEventListener("visibilitychange", () => {
+      if (visible()) { shownSince = Date.now(); return; }
+      if (shownSince) { put(ACT, num(ACT) + (Date.now() - shownSince)); shownSince = 0; }
+    });
+  }
+  /** Whole minutes not yet sent. */
+  const pendingMinutes = () => Math.floor((num(ACT) + (shownSince ? Date.now() - shownSince : 0)) / 60000);
+  /** Send last opened, version and minutes. Quiet; does nothing unless they have an active account and signal. */
+  async function touch(version, force) {
+    const c = read();
+    if (!c || c.status !== "active" || !B().signedIn() || !navigator.onLine) return false;
+    if (!force && Date.now() - num(TOUCH) < 5 * 60000) return false;
+    try {
+      const r = await check();
+      if (r.state !== "active") return false;
+      const mins = pendingMinutes();
+      const total = (Number(r.account.activeMinutes) || 0) + mins;
+      const res = await B().api(`accounts/${B().uid()}?updateMask.fieldPaths=lastOpenAt&updateMask.fieldPaths=appVersion&updateMask.fieldPaths=activeMinutes&currentDocument.exists=true`, { method: "PATCH", body: JSON.stringify({ fields: B().toFields({ lastOpenAt: Date.now(), appVersion: String(version || "").slice(0, 20), activeMinutes: total }) }) });
+      if (!res.ok) return false;
+      put(ACT, Math.max(0, num(ACT) + (shownSince ? Date.now() - shownSince : 0) - mins * 60000)); if (shownSince) shownSince = Date.now();
+      put(TOUCH, Date.now());
+      return true;
+    } catch (e) { return false; }
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  /** "Last opened 12-13-2026 · v0.74.0 · 4 h 20 min total" */
+  function activityText(a) {
+    if (!a || !a.lastOpenAt) return "Not opened since sign-up";
+    const d = new Date(a.lastOpenAt), m = Number(a.activeMinutes) || 0;
+    const t = m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+    return `Last opened ${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${d.getFullYear()} · ${a.appVersion ? "v" + a.appVersion : "version unknown"} · ${t} total`;
+  }
+
+  const blockedText = (state) => state === "removed" ? "This account has been removed. Contact support if you think this is a mistake."
+    : "This account is suspended. Contact support if you think this is a mistake.";
+
+  (root.TN = root.TN || {}).account = { TERMS_VERSION, cached, check, register, list, setStatus, nameProblem, blockedText, trackActive, touch, activityText };
+})(self);

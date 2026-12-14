@@ -4,8 +4,14 @@
 (function (root) {
   const B = () => root.TN.board;
   const DAY = 24 * 3600 * 1000;   // a shared location disappears after 24 hours unless a newer one replaces it
-  /** Public scouts are placed to about a kilometre, private ones to about seven miles. */
-  const round = (n, visibility) => { const k = visibility === "public" ? 100 : 10; return Math.round(n * k) / k; };
+  /** Public scouts show their exact spot; private ones are placed on a grid about 20 miles wide (the grid is that wide in miles at any latitude). */
+  const MI = 69;   // miles per degree of latitude
+  const round = (n, visibility, axis, atLat) => {
+    if (visibility === "public") return Math.round(n * 1e5) / 1e5;
+    const step = axis === "lon" ? 20 / (MI * Math.max(0.2, Math.cos(((atLat || 0) * Math.PI) / 180))) : 20 / MI;
+    return Math.round(Math.round(n / step) * step * 1e4) / 1e4;
+  };
+  const spot = (pos, visibility) => { const lat = round(pos.latitude, visibility, "lat"); return { lat, lon: round(pos.longitude, visibility, "lon", lat) }; };   // the east-west grid uses the rounded latitude, so everyone in one row shares it
 
   async function read(col, id) {
     const res = await B().api(`${col}/${id}`);
@@ -29,14 +35,14 @@
       return;
     }
     const f = { name: pub ? name : "", visibility, offlineStatus: "", updatedAt: Date.now() };
-    if (pos) { f.lat = round(pos.latitude, visibility); f.lon = round(pos.longitude, visibility); }
+    if (pos) { const q = spot(pos, visibility); f.lat = q.lat; f.lon = q.lon; }
     await patch("nearby", uid, f);
     await patch("nearbyContact", uid, { contact: contact || "" });
   }
   /** Just move the dot (keeps whatever public/private choice was saved). */
   async function moveMe(listing, pos) {
     if (!listing || !pos || listing.visibility === "offline") return;
-    await patch("nearby", B().uid(), { lat: round(pos.latitude, listing.visibility), lon: round(pos.longitude, listing.visibility), updatedAt: Date.now() });
+    await patch("nearby", B().uid(), { ...spot(pos, listing.visibility), updatedAt: Date.now() });
   }
   /** Everyone else seen in the last week. */
   async function others(list) {
@@ -57,5 +63,5 @@
     return lead + [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join("-");
   }
 
-  (root.TN = root.TN || {}).nearby = { fmtPhone, round, getMine, save, moveMe, others, contactOf };
+  (root.TN = root.TN || {}).nearby = { fmtPhone, round, spot, getMine, save, moveMe, others, contactOf };
 })(typeof self !== "undefined" ? self : globalThis);

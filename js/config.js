@@ -8,5 +8,17 @@
   MANAGERS: ["trailnotes.admin@gmail.com", "trailnotes.ops@gmail.com"],   // accounts that get the Zone planner screen (the Firebase rules enforce it for real)
   SUPPORT_KEY: "",   // the relay's secret code (support-relay-v4.gs); leave empty until you set one there
   SUPPORT_URL: "https://script.google.com/macros/s/AKfycbxMRDwKhlGqGo_9KpD1XNHpjVzoH51o9RfqE_uqC4aL-wSt8VZcgO-5q9v50CTVJoGTkg/exec",   // the support relay (web app address from support-relay.gs); empty until it is deployed. Error logs go here after each sync.
+  BILLING: {
+    ON: false,          // switch to true once the Cloudflare Worker (worker/) and Stripe are set up
+    WORKER_URL: "",     // the Worker's address, e.g. https://trail-notes-pay.<name>.workers.dev
+    PUBLIC_KEY: null,   // the Worker's public signing key (JWK), printed by worker/README.md step 4
+    FREE: 10,           // trails that cost nothing
+    GRACE: 3,           // trails a scout can finish past zero credits (billed on the next pack)
+    PACKS: [            // prices are placeholders: set the real ones here AND in the Worker's PACKS
+      { id: "p10", trails: 10, price: "$20" },
+      { id: "p50", trails: 50, price: "$100" },
+      { id: "p100", trails: 100, price: "$200" },
+    ],
+  },
   REPORT_TO: "",   // where "Report a problem" emails go; empty = the person types the address
 };

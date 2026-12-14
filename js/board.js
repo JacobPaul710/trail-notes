@@ -197,5 +197,5 @@
     return out;
   }
 
-  (root.TN = root.TN || {}).board = { SEASON, TABS, ready, computeStats, sane, rank, rankUps, signIn, signedIn, signOut, uid, me, claim, push, list, nameProblem, api, fromDoc, toFields };
+  (root.TN = root.TN || {}).board = { SEASON, TABS, ready, computeStats, sane, rank, rankUps, signIn, signedIn, signOut, uid, idToken, me, claim, push, list, nameProblem, api, fromDoc, toFields };
 })(typeof self !== "undefined" ? self : globalThis);

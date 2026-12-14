@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Trail Notes">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' https://router.project-osrm.org https://apps.fs.usda.gov https://www.googleapis.com https://oauth2.googleapis.com https://firestore.googleapis.com https://api.zippopotam.us https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://docs.google.com https://script.google.com https://script.googleusercontent.com http://10.5.5.9:8080">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' https://router.project-osrm.org https://apps.fs.usda.gov https://www.googleapis.com https://oauth2.googleapis.com https://firestore.googleapis.com https://api.zippopotam.us https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://docs.google.com https://script.google.com https://script.googleusercontent.com https://*.workers.dev http://10.5.5.9:8080">
 <title>Trail Notes</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -31,6 +31,7 @@
     <img class="brand-icon" src="img/brand.png" alt="">
     <span class="brand-name">Trail Notes</span>
   </div>
+  <button type="button" id="credits-chip" class="credits-chip" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M11 19h5.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H13"/></svg><span></span></button>
   <div class="drawer-section">
     <button type="button" id="hall-open" class="hall-launch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/></svg><span><b>Hall of Scouts</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z"/></svg></button>
     <button type="button" id="poi-off-btn" class="poi-launch">Create off-trail POI</button>
@@ -91,7 +92,7 @@
     </div>
   </div>
   <div class="drawer-foot">
-    <span class="ver-wrap"><span id="app-version">Trail Notes v0.73.1</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
+    <span class="ver-wrap"><span id="app-version">Trail Notes v0.74.0</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
     <span>© 2026–2027 Jacob Scott<br>All rights reserved.</span>
     <span class="drawer-note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a></span>
   </div>
@@ -366,6 +367,8 @@
 <script src="js/errlog.js"></script>
 <script src="js/drive.js"></script>
 <script src="js/board.js"></script>
+<script src="js/account.js"></script>
+<script src="js/billing.js"></script>
 <script src="js/zones.js"></script>
 <script src="js/poiphotos.js"></script>
 <script src="js/nearby.js"></script>

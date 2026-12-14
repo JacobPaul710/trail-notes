@@ -52,11 +52,15 @@ test("POI photos: reads the day a JPEG was taken", () => {
   assert.equal(P.exifDate(new ArrayBuffer(10)), null);
 });
 
-test("nearby scouts: private spots are rounder than public ones", () => {
+test("nearby scouts: public is exact, private is a grid about 20 miles wide", () => {
   require("../js/nearby.js");
   const N = globalThis.TN.nearby;
-  assert.equal(N.round(45.5234, "public"), 45.52);
-  assert.equal(N.round(45.5234, "private"), 45.5);
+  assert.deepEqual(N.spot({ latitude: 45.52345, longitude: -122.67891 }, "public"), { lat: 45.52345, lon: -122.67891 });
+  const mid = N.spot({ latitude: 45.5234, longitude: -122.6789 }, "private");   // the dot for this grid cell
+  const a = N.spot({ latitude: mid.lat + 0.01, longitude: mid.lon + 0.01 }, "private"), b = N.spot({ latitude: mid.lat - 0.01, longitude: mid.lon - 0.01 }, "private");
+  assert.deepEqual(a, b);   // two spots a mile or so apart in the same cell land on the same dot
+  const far = N.spot({ latitude: mid.lat + 0.5, longitude: mid.lon }, "private");
+  assert.notEqual(far.lat, a.lat);   // 35 miles away is a different dot
 });
 
 test("difficulty levels: 4 and up need requirements, 1 to 3 don't", () => {

@@ -548,6 +548,7 @@
     hallMsg("Loading…");
     try {
       if (!B.signedIn()) await B.signIn(drive.accessToken());
+      if (!(await accountGate($("hall-body"), renderHall, "hall"))) return;
       const mine = await B.me();
       const intent = sessionStorage.getItem("tn-hall-intent"); sessionStorage.removeItem("tn-hall-intent");
       if (!mine && intent !== "view") return hallPickName();
@@ -692,7 +693,7 @@
     if (btnText) { const b = el("button", "btn-primary", btnText); b.type = "button"; b.addEventListener("click", onBtn); box.append(b); }
   };
   /** Gets the Firebase sign-in ready (quietly, from the Google sign-in you already have). Returns false if it showed a message instead. */
-  async function planReady(view) {
+  async function planReady(view, after) {
     const B = TN.board;
     if (!B.ready()) { planMsg(view, "This isn't set up yet."); return false; }
     if (!navigator.onLine) { planMsg(view, "This needs signal. Try again when you're online.", "Try again", () => openView(view)); return false; }
@@ -705,7 +706,124 @@
       return false;
     }
     if (!B.signedIn()) { try { await B.signIn(drive.accessToken()); } catch (e) { planMsg(view, e.message || "Couldn't sign in.", "Try again", () => openView(view)); return false; } }
+    try { if (!(await accountGate($(planNames[view]), after || (() => openView(view))))) return false; }
+    catch (e) { if (e.code === "AUTH") { B.signOut(); planMsg(view, "Your sign-in ran out. Tap to sign in again.", "Sign in with Google", () => drive.signIn(true)); return false; } throw e; }
     return true;
+  }
+
+  // A button that fails quietly (storage, network) now says so once in a while, instead of nothing happening.
+  let lastErrToast = 0;
+  window.addEventListener("unhandledrejection", (ev) => {
+    const r = ev.reason, name = r && r.name, msg = String((r && r.message) || r || "");
+    if (name === "AbortError" || /abort|Failed to fetch|NetworkError|Load failed/i.test(msg)) return;   // offline and cancelled things are normal
+    if (Date.now() - lastErrToast < 20000) return;
+    lastErrToast = Date.now();
+    toast("Something went wrong. Try that again.", true);
+  });
+
+  // ---- Trail credits (see js/billing.js). Off until BILLING.ON is set; Admin has a demo preview. ----
+  async function creditsState() { return TN.billing.state(await db.all("areacards")); }
+  let billingInit = false;
+  async function paintCredits() {
+    const chip = $("credits-chip");
+    if (!TN.billing.on()) { chip.hidden = true; return; }
+    if (!billingInit) { billingInit = true; try { await TN.billing.init(TN.board.uid() || (TN.account.cached() || {}).uid || ""); } catch (e) { /* ignore */ } }
+    const s = await creditsState();
+    chip.hidden = false; chip.querySelector("span").textContent = TN.billing.chipText(s);
+    chip.classList.toggle("low", s.low && s.canStart); chip.classList.toggle("out", !s.canStart);
+  }
+  /** Quiet catch-up when there's signal: check the account, fetch the signed allowance, send finished trails to the ledger. */
+  async function billingSync() {
+    try {
+      if (!TN.billing.on() || TN.billing.demo() || !navigator.onLine || !TN.board.ready()) return;
+      if (!TN.board.signedIn()) { if (!drive.tokenValid() || !drive.hasScope("openid")) return; await TN.board.signIn(drive.accessToken()); }
+      const uid = TN.board.uid();
+      await TN.billing.init(uid);
+      const r = await TN.account.check();
+      if (r.state !== "active") { paintCredits(); return; }
+      await TN.billing.refresh(await TN.board.idToken(), uid);
+      await TN.billing.flushLedger(await db.all("areacards"), TN.board.api, uid);
+    } catch (e) { /* quiet: it tries again next time */ }
+    paintCredits();
+  }
+  async function startRegistration() {
+    show("plan"); planMsg("plan", "Loading…");
+    const ok = await planReady("plan", () => { show("areas"); notice("Account created", "You're all set. You can start trails."); billingSync(); });
+    if (ok) { show("areas"); billingSync(); }
+  }
+  /** The buy screen: three pack bubbles. */
+  async function openBuy(why) {
+    const s = await creditsState();
+    const body = el("div");
+    body.append(el("p", "confirm-text", why || `${TN.billing.chipText(s)}. Pick a pack to add more.`));
+    for (const p of TN.billing.packs()) {
+      const b = el("button", "pack-btn"); b.type = "button"; b.append(el("span", "", `${p.trails} trails`), el("span", "", p.price));
+      b.addEventListener("click", async () => {
+        if (TN.billing.demo()) { TN.billing.demoBuy(p.trails); closeSheet(); paintCredits(); notice("Demo only", `Added ${p.trails} trail credits. No real payment was made.`); return; }
+        b.disabled = true;
+        try {
+          if (!navigator.onLine) throw new Error("Buying needs signal. Try again when you're online.");
+          if (!TN.board.signedIn()) await TN.board.signIn(drive.accessToken());
+          location.href = await TN.billing.checkout(p.id, await TN.board.idToken());
+        } catch (e) { b.disabled = false; notice("Couldn't start the payment", e.message || "Try again."); }
+      });
+      body.append(b);
+    }
+    openSheet("Trail credits", body, { center: true, noFocus: true });
+  }
+  /** Before a brand-new trail is opened: needs an account, an active one, and credits. Returns true if they can go on. */
+  async function creditsGate() {
+    if (!TN.billing.on()) return true;
+    const s = await creditsState();
+    if (!TN.billing.demo()) {
+      const a = TN.account.cached();
+      if (!a || a.status === "none" || !a.status) {
+        notice("Create your account", "Create your account first to start trails. It takes a minute and needs signal once.", (() => { const b = el("button", "btn-ghost slim", "Create account"); b.type = "button"; b.addEventListener("click", () => { closeSheet(); startRegistration(); }); return b; })());
+        return false;
+      }
+      if (a.status !== "active") { notice("Account unavailable", TN.account.blockedText(a.status)); return false; }
+    }
+    if (!s.canStart) { openBuy("You're out of trail credits. Pick a pack to keep going."); return false; }
+    return true;
+  }
+  /** Everyone registers once (name + terms) before using the online parts. Fills `host` with the sign-up form or a message and returns false if they can't go on yet. */
+  async function accountGate(host, retry, style) {
+    if (isManager()) return true;
+    const hall = style === "hall", btnCls = hall ? "hall-btn" : "btn-primary";
+    const put = (...nodes) => host.replaceChildren(...nodes);
+    const note = (t) => el("p", hall ? "hall-msg" : "plan-msg", t);
+    let r;
+    try { r = await TN.account.check(); } catch (e) {
+      if (e.code === "AUTH") throw e;
+      put(note(e.message || "Couldn't check your account.")); const b = el("button", btnCls, "Try again"); b.type = "button"; b.addEventListener("click", retry); host.append(b); return false;
+    }
+    if (r.state === "active") return true;
+    if (r.state !== "none") { put(note(TN.account.blockedText(r.state))); return false; }
+    const [lf, first] = field("First name", "text", ""); first.autocomplete = "given-name";
+    const [ll, last] = field("Last name", "text", ""); last.autocomplete = "family-name";
+    const agree = el("label", "agree-row"); const cb = el("input"); cb.type = "checkbox";
+    const links = el("span"); links.append("I agree to the ");
+    const t = el("a", "", "Terms of Service"); t.href = "terms.html"; t.target = "_blank"; t.rel = "noopener";
+    const pv = el("a", "", "Privacy Policy"); pv.href = "privacy.html"; pv.target = "_blank"; pv.rel = "noopener";
+    links.append(t, " and ", pv); agree.append(cb, links);
+    const msg = el("p", hall ? "hall-msg" : "plan-sub"), go = el("button", btnCls, "Create account"); go.type = "button";
+    go.addEventListener("click", async () => {
+      msg.textContent = "";
+      if (TN.account.nameProblem(first.value) || TN.account.nameProblem(last.value)) { msg.textContent = "Enter your first and last name."; return; }
+      if (!cb.checked) { msg.textContent = "Agree to the Terms and Privacy Policy to continue."; return; }
+      go.disabled = true;
+      try {
+        const bad = await TN.account.register({ first: first.value, last: last.value, email: drive.account() });
+        if (bad) { msg.textContent = bad; go.disabled = false; return; }
+        // A quiet heads-up to support that someone new registered (the relay emails it).
+        try { TN.errlog.sendReport(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], "New account", `${first.value.trim()} ${last.value.trim()} registered (${drive.account() || "no email"})`, () => ({ screen: "sign-up" })); } catch (e) { /* ignore */ }
+        retry();
+      } catch (e) { msg.textContent = e.message || "Couldn't create your account."; go.disabled = false; }
+    });
+    const card = el("div", hall ? "" : "plan-card center"); card.append(lf, ll, agree, go, msg);
+    const head = el(hall ? "div" : "h2", hall ? "hall-title" : "", hall ? "~ Hall of Scouts ~" : "Create your account");
+    put(head, el("p", hall ? "hall-msg" : "plan-sub", "Create your account to use the Hall, Plan a trip and Nearby scouts. You only do this once."), card);
+    return false;
   }
   const num = (v) => { const n = Number(String(v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };
   const field = (label, type, value, hint) => {
@@ -733,8 +851,9 @@
     if (!(await planReady("plan"))) return;
     try {
       const box = $("plan-body");
-      const [lf, first] = field("First name", "text", ""); first.autocomplete = "given-name";
-      const [ll, last] = field("Last name", "text", ""); last.autocomplete = "family-name";
+      const acct = TN.account.cached() || {};
+      const [lf, first] = field("First name", "text", acct.first || ""); first.autocomplete = "given-name";
+      const [ll, last] = field("Last name", "text", acct.last || ""); last.autocomplete = "family-name";
       const [lz, zip] = field("Starting location (ZIP code)", "text", ""); zip.maxLength = 5; zip.inputMode = "numeric";
       const [ld, dy] = field("Total number of days available", "number", "");
       const [lh, hr] = field("Number of travel hours available to reach destination (hours one way)", "number", "");
@@ -764,7 +883,33 @@
   const scoutName = (p) => `${p.first || ""} ${p.last || ""}`.trim() || p.username || "Scout";
 
   /** Nearby scouts: choose public or private, and see where other scouts are. */
+  /** First time only: a pop-up asks if they want to join. Joining is what lets them see (and be seen on) the map. */
+  const nearbyJoined = () => { try { return localStorage.getItem("tn-nearby-joined") === "1"; } catch (e) { return false; } };
+  const askJoinNearby = () => new Promise((resolve) => {
+    const body = el("div"); body.append(el("p", "confirm-text", "Other Trail Notes users can see your exact location if your profile is public, or a 20-mile radius if you pick private. You can go offline at any time."));
+    const row = el("div", "confirm-row"), later = el("button", "btn-ghost", "Maybe later"), join = el("button", "btn-primary", "Join");
+    later.type = join.type = "button";
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
+    later.addEventListener("click", () => finish(false)); join.addEventListener("click", () => finish(true));
+    row.append(later, join); body.append(row); openSheet("Join Nearby scouts?", body, { center: true, noFocus: true });
+    $("sheet-close").addEventListener("click", () => finish(false), { once: true });
+  });
+  /** Stand-in picture shown (blurred) behind the Join pop-up. It is not the live map, so nothing real shows until they join. */
+  const nearbyGhost = () => {
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 320 220"); svg.setAttribute("class", "nearby-ghost"); svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = '<rect width="320" height="220" fill="#2b3a2f"/><path d="M0 60 C60 30 120 90 180 55 S280 30 320 60" stroke="#4d6a55" stroke-width="3" fill="none"/><path d="M0 130 C70 100 130 160 200 120 S290 110 320 140" stroke="#4d6a55" stroke-width="3" fill="none"/><path d="M40 0 L90 220" stroke="#6b5b3a" stroke-width="4"/><path d="M0 180 L320 90" stroke="#6b5b3a" stroke-width="3"/><circle cx="110" cy="80" r="7" fill="#d4af37"/><circle cx="200" cy="140" r="7" fill="#9fb0a4"/><circle cx="250" cy="70" r="7" fill="#9fb0a4"/><circle cx="70" cy="150" r="7" fill="#d4af37"/>';
+    return svg;
+  };
   async function renderNearby() {
+    if (!nearbyJoined()) {
+      show("nearby");
+      const g = el("div", "plan-card"); const gm = el("div", "zmap-box ghost-box"); gm.append(nearbyGhost()); g.append(el("h3", "", "MAP"), gm);
+      $("nearby-body").replaceChildren(el("h2", "", "Nearby scouts"), g);
+      if (!(await askJoinNearby())) { show("areas"); return; }
+      try { localStorage.setItem("tn-nearby-joined", "1"); } catch (e) { /* ignore */ }
+    }
     show("nearby"); planMsg("nearby", "Loading…");
     if (!(await planReady("nearby"))) return;
     try {
@@ -797,7 +942,7 @@
         const asWho = saved === "public" && ((listing && listing.name) || nameIn.value.trim()) ? ` as ${(listing && listing.name) || nameIn.value.trim()}${(myContact || contactIn.value.trim()) ? `, ${myContact || contactIn.value.trim()}` : ""}` : "";
         info.textContent = !changed ? (saved === "offline" ? "Your location will not show on the map until you switch back to Public or Private." : `Your ${saved} profile is active on the map${asWho}.`)
           : vis === "offline" ? "Your location will not show on the map until you switch back to Public or Private."
-          : vis === "public" ? "Other scouts will see your name and can tap it to get your contact info." : "Other scouts will see \"Private scout\" in a rough spot. Your name and contact stay hidden.";
+          : vis === "public" ? "Only scouts who've joined Nearby scouts can see your exact location. They can tap your name to get your contact info." : "Scouts who have joined can see your location within about 20 miles. Your name and contact stay hidden.";
         ln.hidden = lc.hidden = !(changed && vis === "public");   // the form only shows when there's something to save
         save.hidden = !changed;
       };
@@ -830,7 +975,7 @@
           } }
         : { lat: d.lat, lon: d.lon, kind: "priv", label: "Private", onTap: () => notice("Private scout", "This scout's name and contact are hidden.") });
       if (pos && saved !== "offline") dots.push({
-        lat: saved ? N.round(pos.latitude, saved) : pos.latitude, lon: saved ? N.round(pos.longitude, saved) : pos.longitude, kind: "me", label: "You",   // placed where others see you
+        ...(saved ? N.spot(pos, saved) : { lat: pos.latitude, lon: pos.longitude }), kind: "me", label: "You",   // placed where others see you
         onTap: () => saved === "public" ? notice(`${listing.name || "You"} (how others see you)`, `Contact: ${myContact || "none shared"}`)
           : saved === "private" ? notice("Private scout (how others see you)", "Your name and contact are hidden.")
           : notice("You", "You're not on the map yet. Pick Public or Private and tap Save."),
@@ -839,6 +984,43 @@
     } catch (e) { planMsg("nearby", e.message || "Something went wrong.", "Try again", renderNearby); }
   }
 
+  /** Managers: every registered account, with Suspend / Restore / Remove. Suspend is reversible; Remove locks the account out for good. */
+  async function renderAccounts() {
+    const box = $("manager-body");
+    const mb = $("manager-back"); mb.querySelector("span").textContent = "Back"; mb.dataset.to = "scout";
+    box.replaceChildren(el("h2", "", "MANAGE ACCOUNTS"), el("p", "plan-sub", "Loading…"));
+    try {
+      const list = (await TN.account.list()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const card = el("div", "plan-card"); card.append(el("h3", "", `ACCOUNTS [${list.length}]`));
+      if (!list.length) card.append(el("p", "plan-sub", "No one has registered yet."));
+      const label = (a) => `${`${a.first || ""} ${a.last || ""}`.trim() || "Scout"}`;
+      for (const a of list) {
+        const row = el("div", "acct-row");
+        const st = a.status === "suspended" ? "SUSPENDED" : a.status === "removed" ? "REMOVED" : "ACTIVE";
+        const info = el("div", "acct-info"); info.append(el("strong", "", label(a).toUpperCase()), el("small", "", `${a.email || ""} · ${st}`), el("small", "", TN.account.activityText(a)));
+        row.append(info);
+        const act = (text, cls, status, q) => {
+          const b = el("button", cls, text); b.type = "button";
+          b.addEventListener("click", () => openSheetConfirm(`${text} ${label(a)}?`, q, async () => {
+            try { await TN.account.setStatus(a.id, status); } catch (e) { notice("Not changed", e.message || "Try again."); return; }
+            renderAccounts();
+          }));
+          return b;
+        };
+        if (a.status === "removed") { /* final */ }
+        else if (a.status === "suspended") row.append(act("Restore", "btn-ghost slim", "active", "They get their access back right away."), act("Remove", "btn-warn slim", "removed", "This locks the account out for good."));
+        else row.append(act("Suspend", "btn-ghost slim", "suspended", "They lose access to the map, Hall and plans right away. You can restore them."), act("Remove", "btn-warn slim", "removed", "This locks the account out for good."));
+        card.append(row);
+      }
+      box.replaceChildren(el("h2", "", "MANAGE ACCOUNTS"), card);
+    } catch (e) { box.replaceChildren(el("h2", "", "MANAGE ACCOUNTS"), el("p", "plan-sub", e.message || "Couldn't load accounts.")); }
+  }
+  const openSheetConfirm = (title, text, onYes) => {
+    const body = el("div"); body.append(el("p", "confirm-text", text));
+    const row = el("div", "confirm-row"), no = el("button", "btn-ghost", "Cancel"), yes = el("button", "btn-primary", "Yes"); no.type = yes.type = "button";
+    no.addEventListener("click", closeSheet); yes.addEventListener("click", () => { closeSheet(); onYes(); });
+    row.append(no, yes); body.append(row); openSheet(title, body, { center: true, noFocus: true });
+  };
   async function renderManager() {
     show("manager");
     const mb = $("manager-back"); mb.querySelector("span").textContent = "Back"; delete mb.dataset.to;
@@ -873,7 +1055,9 @@
         zc.append(row);
       }
       const h = el("h2", "", "ZONE CONTROL");
-      box.replaceChildren(h, sc, mc, zc);
+      const ac = el("button", "plan-row stack", ""); ac.type = "button"; ac.append(el("strong", "", "MANAGE ACCOUNTS"), el("small", "", "SUSPEND OR REMOVE AN ACCOUNT"));
+      ac.addEventListener("click", renderAccounts);
+      box.replaceChildren(h, sc, mc, zc, ac);
       Z.drawMap(mapBox, dots, Z.ZONES);
     } catch (e) { planMsg("manager", e.message || "Something went wrong.", "Try again", renderManager); }
   }
@@ -1749,6 +1933,14 @@
     let today = 0;
     for (const c of await db.all("areacards")) if (c.status === "done" && c.finishedAt >= midnight.getTime()) today++;
     if (TN.sounds) TN.sounds.done();
+    if (TN.billing.on()) {
+      creditsState().then((c) => {
+        paintCredits();
+        if (c.left === 2) toast("2 trail credits left. Top up when you have signal.", true);
+        else if (c.left === 0) toast(`Out of trail credits. You can finish ${c.grace} more, then top up.`, true);
+      });
+      billingSync();
+    }
     dailyNotice(today);
   }
 
@@ -2021,6 +2213,7 @@
     const a = state.area;
     const t = a.trails.find((x) => x.number === number);
     const card = state.cards.get(number) || (await db.get("areacards", cardKey(a.id, number))) || blankCard(a.id, t);
+    if (!card.updatedAt && !String(a.id).startsWith("demo") && !(await creditsGate())) return;   // a brand-new trail needs credits
     state.current = card;
     a.worked = Date.now(); saveAreas();   // this location moves to the top
     $("card-num").textContent = `#${card.number}`;
@@ -2061,6 +2254,8 @@
     $("lt-read").textContent = typed ? `Read: ${bits.join(" · ") || "nothing yet"}${need.length ? ` (still need ${need.join(" and ")})` : ""}` : "";
   }
 
+  /** Why a save failed, in plain words: only say "full" when the phone really reported it. */
+  const saveFailText = (e) => (e && (e.name === "QuotaExceededError" || /quota|full/i.test(String(e.message || ""))) ? "Device storage is full." : "Couldn't save on this device. Try again, or close and reopen the app.");
   let lastSaveWarn = 0;
   /** Saves the open trail on the phone. If the phone can't store it, the scout is told and the trail stays on screen (the next change tries again). Returns true when saved. */
   async function saveCard() {
@@ -2075,7 +2270,7 @@
       if (Date.now() - lastSaveWarn > 8000) {
         lastSaveWarn = Date.now();
         TN.errlog && TN.errlog.add("save", e);
-        notice("Save failed", "Device storage is full.");
+        notice("Save failed", saveFailText(e));
       }
       return false;
     }
@@ -2825,7 +3020,7 @@
           await db.del("kv", "recdraft").catch(() => {});
         } catch (e) {
           TN.errlog.add("rec-save", e);
-          notice("Save failed", "Device storage is full.");   // the last draft stays, so nothing is lost if space is cleared
+          notice("Save failed", saveFailText(e));   // the last draft stays, so nothing is lost if space is cleared
           return resolve();
         }
         await renderRecordings();   // saved; record more, then tap "Translate to text"
@@ -3250,7 +3445,7 @@
         await db.put("kv", list, "offpois");
       } catch (e) {
         TN.errlog.add("offtrail-poi", e);
-        notice("Save failed", "Device storage is full.", null, () => { save.disabled = false; });
+        notice("Save failed", saveFailText(e), null, () => { save.disabled = false; });
         return;
       }
       notice("POI created", "POI successfully created and saved locally. Grab some photos.", null, home);
@@ -3302,7 +3497,7 @@
     d.setAttribute("aria-hidden", String(!open));
     $("scrim").hidden = !open;
     document.documentElement.classList.toggle("drawer-open", open);   // the page behind the menu stays put while you scroll the menu
-    if (open) { document.dispatchEvent(new Event("tn-drawer-open")); (d.querySelector("button:not([hidden])")).focus({ preventScroll: true }); }
+    if (open) { document.dispatchEvent(new Event("tn-drawer-open")); (d.querySelector("button:not([hidden]):not(.credits-chip)")).focus({ preventScroll: true }); }
   }
 
   function wireSwipe() {
@@ -3772,10 +3967,19 @@
       body.append(
         mk("Seed data", async () => { toast(await TN.seed.seed(db, state)); await renderAreas(); }),
         mk("Delete seed data", async () => { if (!confirm("Delete the seed data?")) return; await TN.seed.remove(db, state); await renderAreas(); toast("Seed data deleted."); }),
-        mk("Restart tutorial", async () => { show("areas"); setTimeout(() => { if (!TN.tour.running()) runTour(); }, 300); })
+        mk("Restart tutorial", async () => { show("areas"); setTimeout(() => { if (!TN.tour.running()) runTour(); }, 300); }),
+        mk(TN.billing.demo() ? "Stop credits preview" : "Preview trail credits", async () => { TN.billing.setDemo(!TN.billing.demo()); await paintCredits(); toast(TN.billing.demo() ? "Preview on. Open the menu to see the credits chip." : "Preview off."); })
       );
       openSheet("Admin", body, { center: true });
     });
+    $("credits-chip").addEventListener("click", () => { setDrawer(false); openBuy(); });
+    document.addEventListener("tn-drawer-open", paintCredits);
+    window.addEventListener("online", billingSync);
+    paintCredits(); setTimeout(billingSync, 2500);
+    TN.account.trackActive(document);
+    const appVer = () => ($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0];
+    setTimeout(() => TN.account.touch(appVer(), true), 4000);
+    document.addEventListener("visibilitychange", () => TN.account.touch(appVer()));   // it sends at most once every 5 minutes
     $("plan-btn").addEventListener("click", () => { setDrawer(false); renderPlan(); });
     $("zone-btn").addEventListener("click", () => { setDrawer(false); renderManager(); });
     $("nearby-btn").addEventListener("click", () => { setDrawer(false); renderNearby(); });

@@ -1,0 +1,12 @@
+name = "trail-notes-pay"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+FIREBASE_API_KEY = ""        # the same public apiKey as in js/config.js
+FIREBASE_PROJECT = "trail-notes-acd6d"
+ALLOWED_ORIGIN = ""          # where the app is served from, e.g. https://yourname.github.io  (no trailing slash)
+
+[[kv_namespaces]]
+binding = "CREDITS"
+id = ""                      # from: npx wrangler kv namespace create CREDITS

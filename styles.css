@@ -941,3 +941,12 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .view-in { animation: viewIn .24s ease-out both; }
 @keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .soft-row { animation: none; } .view-in { animation: none; } }
+
+/* TEMPORARY: five Start here looks to choose from */
+.auth-welcome .tw-picks { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 19px; }
+.auth-welcome .tw-picks .tw-start { margin-top: 0; position: relative; }
+.tw-pick-letter { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 700; opacity: .6; }
+.auth-welcome .tw-v-b { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.28); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.auth-welcome .tw-v-c { background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08)); color: #fff; border: 1px solid rgba(255,255,255,.35); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.auth-welcome .tw-v-d { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.55); }
+.auth-welcome .tw-v-e { background: rgba(0,0,0,.35); color: #fff; border: 1px solid rgba(255,255,255,.3); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }

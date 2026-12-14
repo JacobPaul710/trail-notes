@@ -868,8 +868,12 @@
       sessionStorage.setItem("tn-return-view", "plan");
       drive.signIn(true);
     };
-    const cont = el("button", "tw-start", "Start here"); cont.type = "button";
-    cont.addEventListener("click", go);
+    // TEMPORARY: five button looks, each with a letter, so the best one can be picked. Only one will stay.
+    const cont = el("div", "tw-picks");
+    for (const k of ["a", "b", "c", "d", "e"]) {
+      const b = el("button", `tw-start tw-v-${k}`); b.type = "button"; b.append(el("span", "tw-pick-letter", k.toUpperCase()), "Start here");
+      b.addEventListener("click", go); cont.append(b);
+    }
     const rl = el("label", "agree-row remember-row"), remember = el("input"); remember.type = "checkbox"; remember.checked = true;
     rl.append(remember, el("span", "", "Remember me"));
     const note = el("p", "tw-note", "");

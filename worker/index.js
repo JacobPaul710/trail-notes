@@ -12,6 +12,7 @@ const PACKS = {   // keep in step with BILLING.PACKS in js/config.js
   p100: { trails: 100, cents: 20000 },
 };
 const ALLOWANCE_DAYS = 30;
+const MIN_CENTS = 1000;   // smallest order ($10); keep in step with BILLING.MIN_CENTS
 
 const json = (env, body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors(env) } });
 const cors = (env) => ({ "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN, "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", Vary: "Origin" });
@@ -72,6 +73,7 @@ async function checkout(env, req) {
   const items = Object.entries(body.items || {}).filter(([id, n]) => PACKS[id] && Number.isInteger(n) && n >= 1 && n <= 20);
   if (!items.length) return json(env, { error: "Pick at least one pack." }, 400);
   const trails = items.reduce((t, [id, n]) => t + PACKS[id].trails * n, 0);
+  if (items.reduce((c, [id, n]) => c + PACKS[id].cents * n, 0) < MIN_CENTS) return json(env, { error: "The minimum order is $10." }, 400);
   const back = String(body.returnTo || "");
   if (!back.startsWith(env.ALLOWED_ORIGIN)) return json(env, { error: "Bad return address." }, 400);
   const f = new URLSearchParams({ mode: "payment", success_url: `${back}?paid=1`, cancel_url: back, client_reference_id: me.uid, "metadata[uid]": me.uid, "metadata[trails]": String(trails), customer_email: me.email });

@@ -777,7 +777,8 @@
       for (const p of packs) counts[p.id].textContent = String(qty[p.id]);
       const o = TN.billing.orderSummary(packs, qty);
       tMain.textContent = o.trails ? `${o.trails} ${o.trails === 1 ? "trail" : "trails"} · ${o.price}` : "Nothing selected";
-      tSub.textContent = o.lines.length ? o.lines.join(" + ") : "Tap + to add a pack.";
+      const short = TN.billing.shortBy(o);
+      tSub.textContent = !o.lines.length ? `Tap + to add a pack. Minimum order ${TN.billing.dollars(TN.billing.minCents())}.` : short ? `${o.lines.join(" + ")} · add ${TN.billing.dollars(short)} more to check out` : o.lines.join(" + ");
     };
     paint();
     const row = el("div", "confirm-row"), cancel = el("button", "btn-ghost", "Cancel"), buy = el("button", "btn-primary", "Checkout");
@@ -786,6 +787,8 @@
     buy.addEventListener("click", async () => {
       const o = TN.billing.orderSummary(packs, qty);
       if (!o.trails) { tSub.textContent = "Add at least one pack first."; return; }
+      const short = TN.billing.shortBy(o);
+      if (short) { tSub.textContent = `Minimum order is ${TN.billing.dollars(TN.billing.minCents())}. Add ${TN.billing.dollars(short)} more to check out.`; return; }
       if (TN.billing.demo()) { TN.billing.demoBuy(o.trails); closeSheet(); paintCredits(); notice("Demo only", `Added ${o.trails} trail credits. No real payment was made.`); return; }
       buy.disabled = true;
       try {

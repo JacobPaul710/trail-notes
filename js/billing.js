@@ -92,6 +92,10 @@
     return { trails, cents, price: dollars(cents), lines };
   }
 
+  const minCents = () => (Number.isFinite(cfg().MIN_CENTS) ? cfg().MIN_CENTS : 0);
+  /** How many cents short of the minimum order (0 when it's enough). */
+  const shortBy = (order, min) => Math.max(0, (min == null ? minCents() : min) - ((order && order.cents) || 0));
+
   /** Start a Stripe checkout for an order ({ packId: howMany }). Returns the page to send the scout to. */
   async function checkout(items, idToken) {
     const url = cfg().WORKER_URL;
@@ -124,5 +128,5 @@
     return n;
   }
 
-  (root.TN = root.TN || {}).billing = { on, demo, setDemo, demoBuy, counts, ledgerKey, localCount, summarize, orderSummary, state, chipText, verify, init, refresh, checkout, flushLedger, packs, FREE, GRACE };
+  (root.TN = root.TN || {}).billing = { on, demo, setDemo, demoBuy, counts, ledgerKey, localCount, summarize, orderSummary, shortBy, dollars, minCents, state, chipText, verify, init, refresh, checkout, flushLedger, packs, FREE, GRACE };
 })(self);

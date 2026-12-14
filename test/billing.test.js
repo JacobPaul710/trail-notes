@@ -69,3 +69,11 @@ test("credits: the order total adds up pack by pack", () => {
   assert.equal(Bi.orderSummary(packs, {}).trails, 0);
   assert.equal(Bi.orderSummary(packs, { p1: 3 }).price, "$6");
 });
+
+test("credits: minimum order is $10", () => {
+  const packs = [{ id: "p1", trails: 1, cents: 200 }, { id: "p10", trails: 10, cents: 2000 }];
+  assert.equal(Bi.shortBy(Bi.orderSummary(packs, { p1: 3 }), 1000), 400);
+  assert.equal(Bi.shortBy(Bi.orderSummary(packs, { p1: 5 }), 1000), 0);
+  assert.equal(Bi.shortBy(Bi.orderSummary(packs, { p10: 1 }), 1000), 0);
+  assert.equal(Bi.dollars(400), "$4");
+});

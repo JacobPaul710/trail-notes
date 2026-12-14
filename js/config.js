@@ -14,6 +14,7 @@
     WORKER_URL: "",     // the Worker's address, e.g. https://trail-notes-pay.<name>.workers.dev
     PUBLIC_KEY: null,   // the Worker's public signing key (JWK), printed by worker/README.md step 4
     FREE: 10,           // trails that cost nothing
+    MIN_CENTS: 1000,    // smallest order: $10 (5 trails), so card fees stay small. The Worker enforces it too
     GRACE: 3,           // trails a scout can finish past zero credits (billed on the next pack)
     PACKS: [            // prices are placeholders: set the real ones here AND in the Worker's PACKS (cents must match)
       { id: "p1", trails: 1, price: "$2", cents: 200 },

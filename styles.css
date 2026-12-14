@@ -889,3 +889,5 @@ body.gated .back-btn, body.gated .menu-btn { display: none !important; }
 .pack-total { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 0 14px; }
 .pack-total small { color: var(--muted); }
 .title-ico { width: 22px; height: 22px; margin-left: 8px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pack-lines { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; color: var(--muted); }
+.pack-total { gap: 4px; }

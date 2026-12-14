@@ -17,7 +17,7 @@
   async function check() {
     const res = await B().api(`accounts/${B().uid()}`);
     if (res.status === 404) { keep(null); return { state: "none", account: null }; }
-    if (!res.ok) throw new Error("Couldn't check your account. Try again.");
+    if (!res.ok) throw new Error(`Couldn't check your account (error ${res.status}). Try again.`);
     const a = B().fromDoc(await res.json());
     const state = a.status === "suspended" || a.status === "removed" ? a.status : "active";
     keep({ uid: B().uid(), status: state, first: a.first || "", last: a.last || "", at: Date.now() });

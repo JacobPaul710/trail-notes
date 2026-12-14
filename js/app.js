@@ -175,6 +175,7 @@
   // ---------- views ----------
 
   function show(view) {
+    if (document.body.classList.contains("gated")) view = "plan";   // until they have an account, the sign-up screen is the only screen
     state.view = view;
     for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby", "poi", "bug", "faq"]) $(`view-${v}`).hidden = v !== view;
     window.scrollTo(0, 0);
@@ -757,7 +758,7 @@
     const s = await creditsState();
     const packs = TN.billing.packs(), qty = {};
     const body = el("div");
-    body.append(el("p", "confirm-text", why || `${TN.billing.chipText(s)}. Add what you need.`));
+    body.append(el("p", "confirm-text", why || `You have ${Math.max(0, s.left)} ${Math.max(0, s.left) === 1 ? "trail" : "trails"} left.`));
     const list = el("div", "pack-list");
     const counts = {};
     for (const p of packs) {
@@ -771,14 +772,15 @@
       const step = el("div", "stepper"); step.append(minus, n, plus);
       row.append(info, step); list.append(row); counts[p.id] = n;
     }
-    const total = el("div", "pack-total"), tMain = el("strong", "", ""), tSub = el("small", "", "");
-    total.append(tMain, tSub);
+    const total = el("div", "pack-total"), tLines = el("div", "pack-lines"), tMain = el("strong", "", ""), tSub = el("small", "", "");
+    total.append(tLines, tMain, tSub);
     const paint = () => {
       for (const p of packs) counts[p.id].textContent = String(qty[p.id]);
       const o = TN.billing.orderSummary(packs, qty);
       tMain.textContent = o.trails ? `${o.trails} ${o.trails === 1 ? "trail" : "trails"} · ${o.price}` : "Nothing selected";
       const short = TN.billing.shortBy(o);
-      tSub.textContent = !o.lines.length ? `Tap + to add a pack. Minimum order ${TN.billing.dollars(TN.billing.minCents())}.` : short ? `${o.lines.join(" + ")} · add ${TN.billing.dollars(short)} more to check out` : o.lines.join(" + ");
+      tLines.replaceChildren(...o.lines.map((l) => el("div", "", l)));   // one pack per row: "1 × 100", "3 × 50"
+      tSub.textContent = !o.lines.length ? `Tap + to add a pack. Minimum order ${TN.billing.dollars(TN.billing.minCents())}.` : short ? `Add ${TN.billing.dollars(short)} more to check out.` : "";
     };
     paint();
     const row = el("div", "confirm-row"), cancel = el("button", "btn-ghost", "Cancel"), buy = el("button", "btn-primary", "Checkout");
@@ -863,7 +865,7 @@
         if (bad) { msg.textContent = bad; go.disabled = false; return; }
         // A quiet heads-up to support that someone new registered (the relay emails it).
         try { TN.errlog.sendReport(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], "New account", `${first.value.trim()} ${last.value.trim()} registered (${drive.account() || "no email"})`, () => ({ screen: "sign-up" })); } catch (e) { /* ignore */ }
-        if (document.body.classList.contains("gated")) { unlockApp(); return; }
+        if (document.body.classList.contains("gated")) { unlockApp(); document.dispatchEvent(new Event("tn-registered")); return; }
         retry();
       } catch (e) { msg.textContent = e.message || "Couldn't create your account."; go.disabled = false; }
     });
@@ -4004,6 +4006,7 @@
     const tourDone = async () => { try { localStorage.setItem("tn-tour-done", "1"); } catch (e) { /* ignore */ } setDrawer(false); if (state.view === "card") { $("card-back").click(); await new Promise((r) => setTimeout(r, 250)); } if (state.view === "area") $("area-back").click(); };
     const runTour = () => TN.tour.welcome(() => TN.tour.start(tourSteps(), tourDone), tourDone);
     let tourSeen = false; try { tourSeen = localStorage.getItem("tn-tour-done") === "1"; } catch (e) { /* ignore */ }
+    document.addEventListener("tn-registered", () => setTimeout(() => { if (state.view === "areas" && $("sheet-wrap").hidden && !TN.tour.running()) runTour(); }, 900));   // new account: the tutorial starts
     if (!tourSeen) setTimeout(() => { if (state.view === "areas" && $("sheet-wrap").hidden && !TN.tour.running()) runTour(); }, 1500);
     $("admin-btn").addEventListener("click", () => {
       setDrawer(false);
@@ -4023,7 +4026,6 @@
     window.addEventListener("online", billingSync);
     paintCredits(); setTimeout(billingSync, 2500);
     TN.account.trackActive(document);
-    setTimeout(enforceAccount, 400);
     const appVer = () => ($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0];
     setTimeout(() => TN.account.touch(appVer(), true), 4000);
     document.addEventListener("visibilitychange", () => TN.account.touch(appVer()));   // it sends at most once every 5 minutes
@@ -4063,6 +4065,7 @@
     await restoreCompleted();
     await renderAreas();
     show("areas");
+    enforceAccount();   // no account yet: lock to the sign-up screen (after Home is drawn, so nothing draws over it)
     await recoverRecording();
     await recoverTimer();
     const beat = () => { lastBeat = { wall: Date.now(), mono: performance.now() }; };

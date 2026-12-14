@@ -79,7 +79,30 @@
     populate(rec);
     host.prepend(box);
     hosts.push(rec);
+    rec.host = host;
+    requestAnimationFrame(() => requestAnimationFrame(() => dimBehind(rec)));
+    setTimeout(() => dimBehind(rec), 700);   // again once fonts and sizes have settled
     if (!raf) raf = requestAnimationFrame(tick);
+  }
+
+  /** A glowing line that runs behind a button fades there (about 85% dimmer), so the button's text stays easy to read. The button itself is not touched. */
+  function dimBehind(rec) {
+    const box = rec.box; if (!box.isConnected || !rec.host) return;
+    const b = box.getBoundingClientRect(), W = Math.round(b.width), H = Math.round(b.height); if (!W || !H) return;
+    let d = "";
+    for (const el of rec.host.querySelectorAll(".tw-start")) {
+      const r = el.getBoundingClientRect(); if (!r.width) continue;
+      const x = Math.max(0, r.left - b.left), y = Math.max(0, r.top - b.top), w = r.width, h = r.height, rad = Math.min(h / 2, 22);
+      d += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${rad}" fill="#000" fill-opacity=".15"/>`;
+      rec.holes = (rec.holes || ""); rec.holes += `M${x.toFixed(1)} ${(y + rad).toFixed(1)}a${rad} ${rad} 0 0 1 ${rad} ${-rad}h${(w - 2 * rad).toFixed(1)}a${rad} ${rad} 0 0 1 ${rad} ${rad}v${(h - 2 * rad).toFixed(1)}a${rad} ${rad} 0 0 1 ${-rad} ${rad}h${(2 * rad - w).toFixed(1)}a${rad} ${rad} 0 0 1 ${-rad} ${-rad}z`;
+    }
+    const holes = rec.holes || ""; rec.holes = "";
+    if (!d) { box.style.removeProperty("mask-image"); box.style.removeProperty("-webkit-mask-image"); return; }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><path fill-rule="evenodd" fill="#000" d="M0 0H${W}V${H}H0Z${holes}"/>${d}</svg>`;
+    const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    for (const k of ["mask-image", "-webkit-mask-image"]) box.style.setProperty(k, url);
+    for (const k of ["mask-size", "-webkit-mask-size"]) box.style.setProperty(k, "100% 100%");
+    for (const k of ["mask-repeat", "-webkit-mask-repeat"]) box.style.setProperty(k, "no-repeat");
   }
 
   // Turning the phone (or any size change) means different lines cross the screen: pick them again.
@@ -90,7 +113,7 @@
       const key = `${innerWidth}x${innerHeight}`;
       if (key === sizeKey) return;
       sizeKey = key; lines = null;
-      for (const h of hosts) if (h.box.isConnected) populate(h);
+      for (const h of hosts) if (h.box.isConnected) { populate(h); dimBehind(h); }
     }, 350);
   });
 

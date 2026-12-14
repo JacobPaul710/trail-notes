@@ -894,3 +894,9 @@ body.gated .back-btn, body.gated .menu-btn { display: none !important; }
 .manage-accts { border-left: 4px solid color-mix(in srgb, var(--bug-c) 65%, var(--line)); }
 .manage-accts small { color: color-mix(in srgb, var(--bug-c) 55%, var(--muted)); letter-spacing: .06em; }
 .manage-accts { border: 1px solid color-mix(in srgb, var(--bug-c) 45%, var(--line)); border-left: 4px solid var(--bug-c); }
+.tw-alt { border: 1px solid var(--accent, #d4af37); border-radius: 12px; background: transparent; color: var(--accent, #d4af37); font: inherit; font-weight: 700; padding: 0 44px; min-height: 48px; }
+.auth-welcome .tw-start, .auth-welcome .tw-alt { width: 100%; max-width: 320px; }
+.auth-welcome { z-index: 305; }
+.remember-row { justify-content: center; color: #cfd8d1; }
+.tw-note { margin: 0; font-size: 12px; color: #9fb0a4; }
+.tw-note a { color: inherit; text-decoration: underline; }

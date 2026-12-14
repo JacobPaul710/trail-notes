@@ -818,10 +818,39 @@
     return true;
   }
   /** Everyone must have an account to use the app at all (config ACCOUNTS_REQUIRED). Until they do, only the sign-up screen shows. Their trails on the phone are untouched. */
-  function unlockApp() { document.body.classList.remove("gated"); show("areas"); billingSync(); }
+  function unlockApp() { document.body.classList.remove("gated"); document.querySelectorAll(".auth-welcome").forEach((n) => n.remove()); show("areas"); billingSync(); }
+  /** The first screen for someone with no account on this phone: Sign in or Create account, plus Remember me. Both go through Google. */
+  function renderAuthWelcome() {
+    document.querySelectorAll(".auth-welcome").forEach((n) => n.remove());
+    const wrap = el("div", "tour-welcome auth-welcome");
+    wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "Welcome to Trail Notes");
+    const logo = el("img", "tw-logo"); logo.src = "icons/icon-192.png"; logo.alt = "";
+    const go = (intent) => {
+      if (!navigator.onLine) { note.textContent = "You need signal to sign in. Try again when you're online."; return; }
+      try { localStorage.setItem("tn-remember", remember.checked ? "1" : "0"); } catch (e) { /* ignore */ }
+      sessionStorage.setItem("tn-welcome-intent", intent); sessionStorage.setItem("tn-return-view", "plan");
+      drive.signIn(true);
+    };
+    const signin = el("button", "tw-start", "Sign in"), signup = el("button", "tw-alt", "Create account");
+    signin.type = signup.type = "button";
+    signin.addEventListener("click", () => go("signin")); signup.addEventListener("click", () => go("signup"));
+    const rl = el("label", "agree-row remember-row"), remember = el("input"); remember.type = "checkbox"; remember.checked = true;
+    rl.append(remember, el("span", "", "Remember me"));
+    const note = el("p", "tw-note", "");
+    const legal = el("p", "tw-note"); legal.append("By continuing you agree to the ");
+    const t = el("a", "", "Terms"); t.href = "terms.html"; t.target = "_blank"; t.rel = "noopener";
+    const pv = el("a", "", "Privacy Policy"); pv.href = "privacy.html"; pv.target = "_blank"; pv.rel = "noopener";
+    legal.append(t, " and ", pv, ".");
+    wrap.append(logo, el("h2", "tw-title", "Welcome to Trail Notes"), el("p", "tw-sub", "Sign in or create an account to get started."), signin, signup, rl, note, legal);
+    document.body.append(wrap);
+  }
   async function enforceAccount() {
     if (!(TN.config || {}).ACCOUNTS_REQUIRED) return;
     // One time, when accounts arrive: sign everyone out so they come back through the sign-up. Trails on the phone are not touched.
+    try {   // "Remember me" off: sign out each time the app is closed and opened fresh
+      if (localStorage.getItem("tn-remember") === "0" && !sessionStorage.getItem("tn-alive")) { drive.signOut(); TN.board.signOut(); TN.account.forget(); }
+      sessionStorage.setItem("tn-alive", "1");
+    } catch (e) { /* ignore */ }
     try {
       if (!localStorage.getItem("tn-accounts-v1")) { localStorage.setItem("tn-accounts-v1", "1"); drive.signOut(); TN.board.signOut(); TN.account.forget(); }
     } catch (e) { /* if storage is blocked, skip the reset */ }
@@ -832,6 +861,7 @@
       try { if (!TN.board.signedIn()) await TN.board.signIn(drive.accessToken()); if ((await TN.account.check()).state === "active") return; } catch (e) { return; }
     }
     document.body.classList.add("gated"); show("plan"); planMsg("plan", "Loading…");
+    if (!drive.tokenValid() || !drive.hasScope("openid")) { renderAuthWelcome(); return; }   // not signed in: Welcome, with Sign in or Create account
     if (await planReady("plan", unlockApp, true)) unlockApp();
   }
   /** Everyone registers once (name + terms) before using the online parts. Fills `host` with the sign-up form or a message and returns false if they can't go on yet. */
@@ -876,7 +906,8 @@
     });
     const card = el("div", hall ? "" : "plan-card center"); card.append(lf, ll, agree, go, msg);
     const head = el(hall ? "div" : "h2", hall ? "hall-title" : "", hall ? "~ Hall of Scouts ~" : "Create your account");
-    put(head, el("p", hall ? "hall-msg" : "plan-sub", (document.body.classList.contains("gated") ? "Create your account to use Trail Notes. You only do this once, and it needs signal. Your trails on this phone are safe." : "Create your account to use the Hall, Plan a trip and Nearby scouts. You only do this once.")), card);
+    const wasSignIn = sessionStorage.getItem("tn-welcome-intent") === "signin"; sessionStorage.removeItem("tn-welcome-intent");
+    put(head, el("p", hall ? "hall-msg" : "plan-sub", (wasSignIn ? "We couldn't find an account for this Google account yet. Create one to continue." : document.body.classList.contains("gated") ? "Create your account to use Trail Notes. You only do this once, and it needs signal. Your trails on this phone are safe." : "Create your account to use the Hall, Plan a trip and Nearby scouts. You only do this once.")), card);
     return false;
   }
   const num = (v) => { const n = Number(String(v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };

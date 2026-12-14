@@ -920,3 +920,6 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .auth-welcome .tw-start:active { transform: scale(.98); }
 .auth-welcome .tw-sub { font-size: 17px; font-weight: 500; }
 .auth-welcome > .tw-legal { position: absolute; left: 24px; right: 24px; bottom: calc(18px + env(safe-area-inset-bottom)); }
+.auth-welcome .remember-row { font-size: 12px; color: #7d7d7d; margin-top: 4px; }
+.auth-welcome .remember-row input { width: 14px; height: 14px; }
+.auth-welcome .tw-legal { font-size: 11px; color: #6f6f6f; }

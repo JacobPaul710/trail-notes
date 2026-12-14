@@ -862,7 +862,13 @@
     const wrap = el("div", "tour-welcome auth-welcome");
     wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "Welcome to Trail Notes");
     const logo = el("img", "tw-logo"); logo.src = "img/logo-mark.svg"; logo.alt = "";
+    const UNDER_CONSTRUCTION = true;   // sign-in is not switched on yet: the button says so. Set to false when it is.
     const go = () => {
+      if (UNDER_CONSTRUCTION) {
+        const was = cont.textContent; cont.textContent = "Under construction"; cont.disabled = true;
+        setTimeout(() => { cont.textContent = was; cont.disabled = false; }, 2200);
+        return;
+      }
       if (!navigator.onLine) { note.textContent = "You need signal to continue. Try again when you're online."; return; }
       try { localStorage.setItem("tn-remember", remember.checked ? "1" : "0"); } catch (e) { /* ignore */ }
       sessionStorage.setItem("tn-return-view", "plan");

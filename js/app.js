@@ -870,7 +870,7 @@
     };
     // TEMPORARY: five button looks, each with a letter, so the best one can be picked. Only one will stay.
     const cont = el("div", "tw-picks");
-    for (const k of ["a", "b", "c", "d", "e"]) {
+    for (const k of ["d", "f", "g", "h"]) {
       const b = el("button", `tw-start tw-v-${k}`); b.type = "button"; b.append(el("span", "tw-pick-letter", k.toUpperCase()), "Start here");
       b.addEventListener("click", go); cont.append(b);
     }

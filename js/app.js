@@ -890,21 +890,22 @@
     // Hold a finger down for half a second and everything fades away, leaving only the lines running like a screensaver. Tap to bring it all back.
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const HOLD_MS = 500;   // how long a finger must stay down
-      let holdT = 0, sx = 0, sy = 0, firedAt = 0;
+      let holdT = 0, sx = 0, sy = 0, press = 0, firedPress = -1;
       const setClear = (on) => {
         wrap.classList.toggle("clear", on);
         if (TN.topoglow && TN.topoglow.dim) { if (on) setTimeout(() => { if (wrap.classList.contains("clear")) TN.topoglow.dim(); }, 380); else TN.topoglow.dim(); }   // the lines stop dimming behind the words once the words are gone
       };
       wrap.addEventListener("pointerdown", (e) => {
+        press++;   // a new finger-down; the lift of the press that cleared the screen is never a tap
         if (wrap.classList.contains("clear")) return;
         if (e.target.closest("button, a, label, input")) return;
         sx = e.clientX; sy = e.clientY; clearTimeout(holdT);
-        holdT = setTimeout(() => { firedAt = Date.now(); setClear(true); }, HOLD_MS);
+        holdT = setTimeout(() => { firedPress = press; setClear(true); }, HOLD_MS);
       });
       const cancel = () => clearTimeout(holdT);
       wrap.addEventListener("pointerup", cancel); wrap.addEventListener("pointercancel", cancel);
       wrap.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - sx) > 12 || Math.abs(e.clientY - sy) > 12) cancel(); });
-      wrap.addEventListener("click", () => { if (wrap.classList.contains("clear") && Date.now() - firedAt > 450) setClear(false); });
+      wrap.addEventListener("click", () => { if (wrap.classList.contains("clear") && press !== firedPress) setClear(false); });
     }
     document.body.append(wrap);
     if (TN.topoglow) TN.topoglow.attach(wrap, true);

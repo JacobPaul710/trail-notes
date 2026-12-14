@@ -926,3 +926,9 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .topo-glow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; color: var(--title, #ffffff); }
 .topo-glow.on-overlay { position: absolute; z-index: 0; }
 .auth-welcome > .topo-glow { position: absolute; }
+#sync-btn.pulse { animation: syncBreathe 2.6s ease-in-out infinite; }
+@keyframes syncBreathe {
+  0%, 100% { border-color: var(--line, rgba(255,255,255,.3)); box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+  50% { border-color: var(--title, #fff); box-shadow: 0 0 14px 1px color-mix(in srgb, var(--title, #fff) 35%, transparent); transform: scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) { #sync-btn.pulse { animation: none; border-color: var(--title, #fff); } }

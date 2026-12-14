@@ -5,7 +5,7 @@
   const NS = "http://www.w3.org/2000/svg";
   const FADE_S = 5, MAX_ALIVE = 2, GAP_S = 7, TILE = 1200, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
   const hosts = [];   // { box, lines, act, last, used }
-  let lines = null, raf = 0, frameSkip = 0;
+  let lines = null, raf = 0;
 
   const reduced = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 
@@ -56,8 +56,8 @@
     const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", `0 0 ${SRC} ${SRC}`);
     svg.style.cssText = `width:${TILE}px;height:${TILE}px`;
     const made = ds.map((ln) => {
-      const mk = (w, op) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", ln.d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("pathLength", "100"); p.setAttribute("stroke-dasharray", "0 300"); p.dataset.op = op; p.style.opacity = "0"; svg.append(p); return p; };
-      return { a: ln.a, b: ln.b, secs: ln.secs, glow: mk(14, 0.07), halo: mk(6, 0.2), core: mk(2, 0.62) };
+      const mk = (w, op) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", ln.d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("pathLength", "100"); p.setAttribute("stroke-dasharray", "0 300"); p.dataset.op = op; p.style.opacity = "0"; svg.append(p); return p; };
+      return { a: ln.a, b: ln.b, secs: ln.secs, g1: mk(32, 0.06), g2: mk(20, 0.09), halo: mk(11, 0.3), core: mk(3, 0.75), l1: mk(3, 0.34), l2: mk(3, 0.19), l3: mk(3, 0.09) };
     });
     box.append(svg);
     host.prepend(box);
@@ -69,16 +69,21 @@
     raf = 0;
     if (!hosts.length) return;
     raf = requestAnimationFrame(tick);
-    if (document.visibilityState !== "visible" || (frameSkip++ & 1)) return;   // about 30 frames a second is plenty
+    if (document.visibilityState !== "visible") return;   // runs at the screen's own rate (60, or 120 on Pro phones)
     const t = ms / 1000;
     for (let h = hosts.length - 1; h >= 0; h--) {
       const s = hosts[h];
       if (!s.box.isConnected) { hosts.splice(h, 1); continue; }
       s.act = s.act.filter((a) => {
-        const L = s.lines[a.i], age = t - a.t0, E = [L.glow, L.halo, L.core];
-        if (age >= L.secs + FADE_S) { for (const e of E) e.style.opacity = "0"; return false; }
-        const head = L.a + Math.min(age / L.secs, 1) * (L.b - L.a), fade = age < L.secs ? 1 : 1 - (age - L.secs) / FADE_S;
-        for (const e of E) { e.setAttribute("stroke-dasharray", `${Math.max(0, head - L.a).toFixed(2)} 300`); e.setAttribute("stroke-dashoffset", (-L.a).toFixed(2)); e.style.opacity = (fade * e.dataset.op).toFixed(3); }
+        const L = s.lines[a.i], age = t - a.t0, main = [L.g1, L.g2, L.halo, L.core], all = main.concat([L.l1, L.l2, L.l3]);
+        if (age >= L.secs + FADE_S) { for (const e of all) e.style.opacity = "0"; return false; }
+        const filling = age < L.secs;
+        const head = L.a + Math.min(age / L.secs, 1) * (L.b - L.a);
+        const fade = (filling ? 1 : 1 - (age - L.secs) / FADE_S) * Math.min(age / 1.5, 1);   // eases in as it starts, fades out at the end
+        const set = (e, end, k) => { e.setAttribute("stroke-dasharray", `${Math.max(0, end - L.a).toFixed(2)} 300`); e.setAttribute("stroke-dashoffset", (-L.a).toFixed(2)); e.style.opacity = (fade * k * e.dataset.op).toFixed(3); };
+        for (const e of main) set(e, head, 1);
+        // a short soft lead-in ahead of the light, so the front fades in and doesn't end sharply
+        set(L.l1, Math.min(head + 2, L.b), filling ? 1 : 0); set(L.l2, Math.min(head + 4, L.b), filling ? 1 : 0); set(L.l3, Math.min(head + 6, L.b), filling ? 1 : 0);
         return true;
       });
       if (s.act.length === 0 || (s.act.length < MAX_ALIVE && t - s.last > GAP_S)) {   // the screen is never empty

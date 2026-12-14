@@ -341,6 +341,7 @@
     const last = (await db.get("kv", "lastSync")) || 0;
     const on = navigator.onLine;
     const btn = $("sync-btn");
+    let pulse = false;
     state.syncWaiting = waiting;
     if (state.syncing) return;
     $("sync-progress").hidden = true;
@@ -369,6 +370,7 @@
       $("sync-sub").textContent = on ? "" : "They'll send when you have signal";
       btn.textContent = "Sync";
       btn.disabled = !on;
+      pulse = on;   // trails are ready: the button gently pulses
     } else if (!done) {
       title.textContent = "No completed trails found";
       dot.className = "link-dot";
@@ -382,6 +384,7 @@
       btn.textContent = "Sync";
       btn.disabled = !on;
     }
+    btn.classList.toggle("pulse", pulse);
     const dd = $("drawer-dot");
     if (dd) dd.className = `link-dot ${!drive.linked() ? "idle" : state.syncError ? "bad" : "ok"}`;
     const view = $("sync-view"), vurl = drive.linked() ? drive.folderUrl() : "";
@@ -1445,7 +1448,7 @@
     const photosSent = quiet ? 0 : await poiPhotoStep();
     state.syncing = true;
     state.syncError = "";
-    $("sync-btn").disabled = true;
+    $("sync-btn").disabled = true; $("sync-btn").classList.remove("pulse");
     const prog = $("sync-progress");
     $("sync-title").textContent = `Syncing 0 of ${todo.length} trails`;
     $("sync-sub").textContent = "";
@@ -4094,7 +4097,6 @@
     const back = drive.handleReturn();
     if (back === "signed-in") { TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } }
     renderNet();
-    if (TN.topoglow) TN.topoglow.attach(document.body, false);   // the faint light that runs along the topo lines
     renderModelStatus();
     if (stt.checkBundled) stt.checkBundled().then((b) => { if (b) { state.bundled = true; renderModelStatus(); } });
 

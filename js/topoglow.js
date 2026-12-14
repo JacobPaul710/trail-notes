@@ -38,6 +38,8 @@
           const p0 = q0.getPointAtLength(0), p1 = q0.getPointAtLength(L);
           if (Math.hypot(p0.x - p1.x, p0.y - p1.y) < 8 || /z\s*$/i.test(d.trim())) continue;   // a closed loop
           if (!atEdge(q0.getPointAtLength(L * first / N)) || !atEdge(q0.getPointAtLength(L * last / N))) continue;
+          let hug = 0; for (let i = first; i <= last; i++) { const pt = q0.getPointAtLength(L * i / N), x = pt.x * k, y = pt.y * k; if (x < 14 || y < 14 || x > vw * k - 14 || y > vh * k - 14) hug++; }
+          if (hug > (last - first + 1) * 0.6) continue;   // a line that runs along the edge of the screen looks like a stray bar, not a trail
           const visPx = (last - first) / N * L * k;   // how much of this line is on the screen, in pixels
           if (visPx >= MIN_PX) {
             const pts = []; for (let j = 0; j <= 8; j++) { const pt = q0.getPointAtLength(L * (first + (last - first) * j / 8) / N); pts.push([pt.x * k, pt.y * k]); }   // where the light is, along the way (in pixels)

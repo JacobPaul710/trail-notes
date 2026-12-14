@@ -6,6 +6,7 @@
 // Plain vars (wrangler.toml): FIREBASE_API_KEY, FIREBASE_PROJECT, ALLOWED_ORIGIN.   KV namespace binding: CREDITS.
 
 const PACKS = {   // keep in step with BILLING.PACKS in js/config.js
+  p1: { trails: 1, cents: 200 },
   p10: { trails: 10, cents: 2000 },
   p50: { trails: 50, cents: 10000 },
   p100: { trails: 100, cents: 20000 },
@@ -67,15 +68,16 @@ async function checkout(env, req) {
   if (!me) return json(env, { error: "Sign in again." }, 401);
   if (!(await activeAccount(env, me.uid, idToken))) return json(env, { error: "Account not active." }, 403);
   const body = await req.json().catch(() => ({}));
-  const pack = PACKS[body.pack];
-  if (!pack) return json(env, { error: "Unknown pack." }, 400);
+  // items = { packId: howMany }, e.g. { p100: 1, p50: 3 }. Each count is 1 to 20; every line is priced here, never by the app.
+  const items = Object.entries(body.items || {}).filter(([id, n]) => PACKS[id] && Number.isInteger(n) && n >= 1 && n <= 20);
+  if (!items.length) return json(env, { error: "Pick at least one pack." }, 400);
+  const trails = items.reduce((t, [id, n]) => t + PACKS[id].trails * n, 0);
   const back = String(body.returnTo || "");
   if (!back.startsWith(env.ALLOWED_ORIGIN)) return json(env, { error: "Bad return address." }, 400);
-  const f = new URLSearchParams({
-    mode: "payment", "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd",
-    "line_items[0][price_data][unit_amount]": String(pack.cents), "line_items[0][price_data][product_data][name]": `Trail credits (${pack.trails} trails)`,
-    success_url: `${back}?paid=1`, cancel_url: back, client_reference_id: me.uid,
-    "metadata[uid]": me.uid, "metadata[trails]": String(pack.trails), customer_email: me.email,
+  const f = new URLSearchParams({ mode: "payment", success_url: `${back}?paid=1`, cancel_url: back, client_reference_id: me.uid, "metadata[uid]": me.uid, "metadata[trails]": String(trails), customer_email: me.email });
+  items.forEach(([id, n], k) => {
+    f.set(`line_items[${k}][quantity]`, String(n)); f.set(`line_items[${k}][price_data][currency]`, "usd");
+    f.set(`line_items[${k}][price_data][unit_amount]`, String(PACKS[id].cents)); f.set(`line_items[${k}][price_data][product_data][name]`, `Trail credits (${PACKS[id].trails} ${PACKS[id].trails === 1 ? "trail" : "trails"})`);
   });
   const r = await fetch("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" }, body: f });
   const s = await r.json();

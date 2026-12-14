@@ -15,11 +15,13 @@
     PUBLIC_KEY: null,   // the Worker's public signing key (JWK), printed by worker/README.md step 4
     FREE: 10,           // trails that cost nothing
     GRACE: 3,           // trails a scout can finish past zero credits (billed on the next pack)
-    PACKS: [            // prices are placeholders: set the real ones here AND in the Worker's PACKS
-      { id: "p10", trails: 10, price: "$20" },
-      { id: "p50", trails: 50, price: "$100" },
-      { id: "p100", trails: 100, price: "$200" },
+    PACKS: [            // prices are placeholders: set the real ones here AND in the Worker's PACKS (cents must match)
+      { id: "p1", trails: 1, price: "$2", cents: 200 },
+      { id: "p10", trails: 10, price: "$20", cents: 2000 },
+      { id: "p50", trails: 50, price: "$100", cents: 10000 },
+      { id: "p100", trails: 100, price: "$200", cents: 20000 },
     ],
+
   },
   REPORT_TO: "",   // where "Report a problem" emails go; empty = the person types the address
 };

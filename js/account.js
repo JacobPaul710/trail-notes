@@ -11,6 +11,7 @@
 
   /** What this device last knew about this account ({ uid, status, first, last }), for use with no signal. */
   const cached = () => read();
+  const forget = () => keep(null);
 
   /** Look up this scout's account. Returns { state: "none" | "active" | "suspended" | "removed", account }. */
   async function check() {
@@ -105,5 +106,5 @@
   const blockedText = (state) => state === "removed" ? "This account has been removed. Contact support if you think this is a mistake."
     : "This account is suspended. Contact support if you think this is a mistake.";
 
-  (root.TN = root.TN || {}).account = { TERMS_VERSION, cached, check, register, list, setStatus, nameProblem, blockedText, trackActive, touch, activityText };
+  (root.TN = root.TN || {}).account = { TERMS_VERSION, cached, check, register, list, setStatus, nameProblem, blockedText, forget, trackActive, touch, activityText };
 })(self);

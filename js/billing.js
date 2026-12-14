@@ -80,11 +80,23 @@
     } catch (e) { return false; }
   }
 
-  /** Start a Stripe checkout for a pack. Returns the page to send the scout to. */
-  async function checkout(packId, idToken) {
+  const dollars = (cents) => { const d = cents / 100; return `$${Number.isInteger(d) ? d : d.toFixed(2)}`; };
+  /** Add up an order: qty is { packId: howMany }. Returns { trails, cents, price, lines: ["1 x 100 trails", ...] }. */
+  function orderSummary(packList, qty) {
+    let trails = 0, cents = 0; const lines = [];
+    for (const p of packList || []) {
+      const n = Math.max(0, Math.floor(Number((qty || {})[p.id]) || 0));
+      if (!n) continue;
+      trails += n * p.trails; cents += n * (p.cents || 0); lines.push(`${n} × ${p.trails}`);
+    }
+    return { trails, cents, price: dollars(cents), lines };
+  }
+
+  /** Start a Stripe checkout for an order ({ packId: howMany }). Returns the page to send the scout to. */
+  async function checkout(items, idToken) {
     const url = cfg().WORKER_URL;
     if (!url) throw new Error("Payments aren't set up yet.");
-    const res = await fetch(`${url}/checkout`, { method: "POST", headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ pack: packId, returnTo: root.location ? root.location.origin + root.location.pathname : "" }) });
+    const res = await fetch(`${url}/checkout`, { method: "POST", headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ items, returnTo: root.location ? root.location.origin + root.location.pathname : "" }) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !j.url) throw new Error(j.error || "Couldn't start the payment. Try again.");
     return j.url;
@@ -112,5 +124,5 @@
     return n;
   }
 
-  (root.TN = root.TN || {}).billing = { on, demo, setDemo, demoBuy, counts, ledgerKey, localCount, summarize, state, chipText, verify, init, refresh, checkout, flushLedger, packs, FREE, GRACE };
+  (root.TN = root.TN || {}).billing = { on, demo, setDemo, demoBuy, counts, ledgerKey, localCount, summarize, orderSummary, state, chipText, verify, init, refresh, checkout, flushLedger, packs, FREE, GRACE };
 })(self);

@@ -61,3 +61,11 @@ test("accounts: the activity line reads clearly", () => {
   assert.equal(A.activityText({ lastOpenAt: at, appVersion: "0.74.0", activeMinutes: 260 }), "Last opened 12-13-2026 · v0.74.0 · 4 h 20 min total");
   assert.equal(A.activityText({ lastOpenAt: at, appVersion: "", activeMinutes: 12 }), "Last opened 12-13-2026 · version unknown · 12 min total");
 });
+
+test("credits: the order total adds up pack by pack", () => {
+  const packs = [{ id: "p1", trails: 1, cents: 200 }, { id: "p50", trails: 50, cents: 10000 }, { id: "p100", trails: 100, cents: 20000 }];
+  const o = Bi.orderSummary(packs, { p100: 1, p50: 3, p1: 0 });
+  assert.equal(o.trails, 250); assert.equal(o.cents, 50000); assert.equal(o.price, "$500"); assert.deepEqual(o.lines, ["3 × 50", "1 × 100"]);
+  assert.equal(Bi.orderSummary(packs, {}).trails, 0);
+  assert.equal(Bi.orderSummary(packs, { p1: 3 }).price, "$6");
+});

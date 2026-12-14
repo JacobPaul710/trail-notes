@@ -751,25 +751,51 @@
     const ok = await planReady("plan", () => { show("areas"); notice("Account created", "You're all set. You can start trails."); billingSync(); });
     if (ok) { show("areas"); billingSync(); }
   }
-  /** The buy screen: three pack bubbles. */
+  const COINS_ICON = '<svg class="title-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14c0 1.657 2.686 3 6 3s6-1.343 6-3-2.686-3-6-3-6 1.343-6 3z"/><path d="M9 14v4c0 1.656 2.686 3 6 3s6-1.344 6-3v-4"/><path d="M3 6c0 1.072 1.144 2.062 3 2.598s4.144.536 6 0c1.856-.536 3-1.526 3-2.598 0-1.072-1.144-2.062-3-2.598s-4.144-.536-6 0C4.144 3.938 3 4.928 3 6z"/><path d="M3 6v10c0 .888.772 1.45 2 2"/><path d="M3 11c0 .888.772 1.45 2 2"/></svg>';
+  /** The buy screen: a − / + counter on each pack, a running total, then Checkout or Cancel. No X. */
   async function openBuy(why) {
     const s = await creditsState();
+    const packs = TN.billing.packs(), qty = {};
     const body = el("div");
-    body.append(el("p", "confirm-text", why || `${TN.billing.chipText(s)}. Pick a pack to add more.`));
-    for (const p of TN.billing.packs()) {
-      const b = el("button", "pack-btn"); b.type = "button"; b.append(el("span", "", `${p.trails} trails`), el("span", "", p.price));
-      b.addEventListener("click", async () => {
-        if (TN.billing.demo()) { TN.billing.demoBuy(p.trails); closeSheet(); paintCredits(); notice("Demo only", `Added ${p.trails} trail credits. No real payment was made.`); return; }
-        b.disabled = true;
-        try {
-          if (!navigator.onLine) throw new Error("Buying needs signal. Try again when you're online.");
-          if (!TN.board.signedIn()) await TN.board.signIn(drive.accessToken());
-          location.href = await TN.billing.checkout(p.id, await TN.board.idToken());
-        } catch (e) { b.disabled = false; notice("Couldn't start the payment", e.message || "Try again."); }
-      });
-      body.append(b);
+    body.append(el("p", "confirm-text", why || `${TN.billing.chipText(s)}. Add what you need.`));
+    const list = el("div", "pack-list");
+    const counts = {};
+    for (const p of packs) {
+      qty[p.id] = 0;
+      const row = el("div", "pack-opt"), info = el("div", "pack-info");
+      info.append(el("span", "pack-name", `${p.trails} ${p.trails === 1 ? "trail" : "trails"}`), el("span", "pack-price", p.price));
+      const minus = el("button", "step-btn", "−"), plus = el("button", "step-btn", "+"), n = el("span", "step-n", "0");
+      minus.type = plus.type = "button"; minus.setAttribute("aria-label", `Fewer ${p.trails}-trail packs`); plus.setAttribute("aria-label", `More ${p.trails}-trail packs`);
+      minus.addEventListener("click", () => { qty[p.id] = Math.max(0, qty[p.id] - 1); paint(); });
+      plus.addEventListener("click", () => { qty[p.id] = Math.min(20, qty[p.id] + 1); paint(); });
+      const step = el("div", "stepper"); step.append(minus, n, plus);
+      row.append(info, step); list.append(row); counts[p.id] = n;
     }
-    openSheet("Trail credits", body, { center: true, noFocus: true });
+    const total = el("div", "pack-total"), tMain = el("strong", "", ""), tSub = el("small", "", "");
+    total.append(tMain, tSub);
+    const paint = () => {
+      for (const p of packs) counts[p.id].textContent = String(qty[p.id]);
+      const o = TN.billing.orderSummary(packs, qty);
+      tMain.textContent = o.trails ? `${o.trails} ${o.trails === 1 ? "trail" : "trails"} · ${o.price}` : "Nothing selected";
+      tSub.textContent = o.lines.length ? o.lines.join(" + ") : "Tap + to add a pack.";
+    };
+    paint();
+    const row = el("div", "confirm-row"), cancel = el("button", "btn-ghost", "Cancel"), buy = el("button", "btn-primary", "Checkout");
+    cancel.type = buy.type = "button";
+    cancel.addEventListener("click", closeSheet);
+    buy.addEventListener("click", async () => {
+      const o = TN.billing.orderSummary(packs, qty);
+      if (!o.trails) { tSub.textContent = "Add at least one pack first."; return; }
+      if (TN.billing.demo()) { TN.billing.demoBuy(o.trails); closeSheet(); paintCredits(); notice("Demo only", `Added ${o.trails} trail credits. No real payment was made.`); return; }
+      buy.disabled = true;
+      try {
+        if (!navigator.onLine) throw new Error("Checkout needs signal. Try again when you're online.");
+        if (!TN.board.signedIn()) await TN.board.signIn(drive.accessToken());
+        location.href = await TN.billing.checkout(Object.fromEntries(Object.entries(qty).filter(([, v]) => v > 0)), await TN.board.idToken());
+      } catch (e) { buy.disabled = false; notice("Couldn't start the payment", e.message || "Try again."); }
+    });
+    row.append(cancel, buy); body.append(list, total, row);
+    openSheet("Trail credits", body, { center: true, noFocus: true, noClose: true, titleIcon: COINS_ICON });
   }
   /** Before a brand-new trail is opened: needs an account, an active one, and credits. Returns true if they can go on. */
   async function creditsGate() {
@@ -790,6 +816,10 @@
   function unlockApp() { document.body.classList.remove("gated"); show("areas"); billingSync(); }
   async function enforceAccount() {
     if (!(TN.config || {}).ACCOUNTS_REQUIRED) return;
+    // One time, when accounts arrive: sign everyone out so they come back through the sign-up. Trails on the phone are not touched.
+    try {
+      if (!localStorage.getItem("tn-accounts-v1")) { localStorage.setItem("tn-accounts-v1", "1"); drive.signOut(); TN.board.signOut(); TN.account.forget(); }
+    } catch (e) { /* if storage is blocked, skip the reset */ }
     const a = TN.account.cached();
     if (a && a.status === "active") {
       // Known and active: carry on, and quietly re-check when online (a suspended account is locked out at the next open).
@@ -1032,7 +1062,7 @@
     const body = el("div"); body.append(el("p", "confirm-text", text));
     const row = el("div", "confirm-row"), no = el("button", "btn-ghost", "Cancel"), yes = el("button", "btn-primary", "Yes"); no.type = yes.type = "button";
     no.addEventListener("click", closeSheet); yes.addEventListener("click", () => { closeSheet(); onYes(); });
-    row.append(no, yes); body.append(row); openSheet(title, body, { center: true, noFocus: true });
+    row.append(no, yes); body.append(row); openSheet(title, body, { center: true, noFocus: true, noClose: true });
   };
   async function renderManager() {
     show("manager");
@@ -3475,6 +3505,7 @@
   let sheetReturn = null;
   function openSheet(title, body, opts = {}) {
     $("sheet-title").textContent = title;
+    if (opts.titleIcon) $("sheet-title").insertAdjacentHTML("beforeend", opts.titleIcon);   // a fixed icon string from this file, never user text
     const box = $("sheet-body");
     box.replaceWith(Object.assign(body, { id: "sheet-body" }));
     body.classList.add("sheet-body");
@@ -3894,8 +3925,7 @@
       let done = false;
       const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
       no.addEventListener("click", () => finish(false)); yes.addEventListener("click", () => finish(true));
-      row.append(no, yes); body.append(row); openSheet(title, body, { center: true, noFocus: true });
-      $("sheet-close").addEventListener("click", () => { if (!done) { done = true; resolve(false); } }, { once: true });
+      row.append(no, yes); body.append(row); openSheet(title, body, { center: true, noFocus: true, noClose: true });   // Yes / No only, no X
     });
     async function offerUpdate() {
       if (!navigator.onLine || verBusy || rec || !$("sheet-wrap").hidden || (TN.tour && TN.tour.running())) return;

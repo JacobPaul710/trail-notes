@@ -90,6 +90,7 @@
   /** A glowing line that runs behind a button or a line of text fades there (about 80-85% dimmer), so the words stay easy to read. The button and text themselves are not touched. */
   function dimBehind(rec) {
     const box = rec.box; if (!box.isConnected || !rec.host) return;
+    if (rec.host.classList.contains("clear")) { for (const k of ["mask-image", "-webkit-mask-image"]) box.style.removeProperty(k); return; }   // screensaver mode: lines run uninterrupted
     const b = box.getBoundingClientRect(), W = Math.round(b.width), H = Math.round(b.height); if (!W || !H) return;
     const items = [];
     for (const el of rec.host.querySelectorAll(".tw-start")) items.push({ r: el.getBoundingClientRect(), pad: 0, op: 0.15 });
@@ -196,5 +197,5 @@
   }
 
   root.TN = root.TN || {};
-  root.TN.topoglow = { attach, _lines: () => pickLines(), _hosts: () => hosts };
+  root.TN.topoglow = { dim: () => { for (const h of hosts) dimBehind(h); }, attach, _lines: () => pickLines(), _hosts: () => hosts };
 })(typeof window !== "undefined" ? window : globalThis);

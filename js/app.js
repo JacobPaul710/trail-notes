@@ -881,6 +881,25 @@
     ver.addEventListener("click", () => { const b = document.querySelector(".ver-hit"); if (b) b.click(); });   // same check as the version in the menu
     const foot = el("div", "tw-foot"); foot.append(legal, ver);
     wrap.append(logo, el("h2", "tw-title", "Welcome to Trail Notes"), el("p", "tw-sub", "Scout smarter."), cont, rl, note, foot);
+    // Hold a finger down for half a second and everything fades away, leaving only the lines running like a screensaver. Tap to bring it all back.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const HOLD_MS = 500;   // how long a finger must stay down
+      let holdT = 0, sx = 0, sy = 0, firedAt = 0;
+      const setClear = (on) => {
+        wrap.classList.toggle("clear", on);
+        if (TN.topoglow && TN.topoglow.dim) { if (on) setTimeout(() => { if (wrap.classList.contains("clear")) TN.topoglow.dim(); }, 380); else TN.topoglow.dim(); }   // the lines stop dimming behind the words once the words are gone
+      };
+      wrap.addEventListener("pointerdown", (e) => {
+        if (wrap.classList.contains("clear")) return;
+        if (e.target.closest("button, a, label, input")) return;
+        sx = e.clientX; sy = e.clientY; clearTimeout(holdT);
+        holdT = setTimeout(() => { firedAt = Date.now(); setClear(true); }, HOLD_MS);
+      });
+      const cancel = () => clearTimeout(holdT);
+      wrap.addEventListener("pointerup", cancel); wrap.addEventListener("pointercancel", cancel);
+      wrap.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - sx) > 12 || Math.abs(e.clientY - sy) > 12) cancel(); });
+      wrap.addEventListener("click", () => { if (wrap.classList.contains("clear") && Date.now() - firedAt > 450) setClear(false); });
+    }
     document.body.append(wrap);
     if (TN.topoglow) TN.topoglow.attach(wrap, true);
   }

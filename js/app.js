@@ -819,6 +819,17 @@
   }
   /** Everyone must have an account to use the app at all (config ACCOUNTS_REQUIRED). Until they do, only the sign-up screen shows. Their trails on the phone are untouched. */
   function unlockApp() { document.body.classList.remove("gated"); document.querySelectorAll(".auth-welcome").forEach((n) => n.remove()); show("areas"); billingSync(); }
+  /** Shown once, right after an account is created. "Let's go" closes it and starts the tutorial. */
+  function accountCreatedScreen(firstName) {
+    const wrap = el("div", "tour-welcome auth-welcome");
+    wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "Account created");
+    const ring = el("div", "ok-ring"); ring.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const go = el("button", "tw-start", "Let's go"); go.type = "button";
+    go.addEventListener("click", () => { wrap.remove(); document.dispatchEvent(new Event("tn-registered")); });
+    wrap.append(ring, el("h2", "tw-title", `You're all set, ${firstName}`), el("p", "tw-sub ok-line", "Your account is ready."), el("p", "tw-slogan", "Get started scouting smarter!"), go);
+    document.body.append(wrap);
+    go.focus();
+  }
   /** The first screen for someone with no account on this phone: Sign in or Create account, plus Remember me. Both go through Google. */
   function renderAuthWelcome() {
     document.querySelectorAll(".auth-welcome").forEach((n) => n.remove());
@@ -899,7 +910,7 @@
         if (bad) { msg.textContent = bad; go.disabled = false; return; }
         // A quiet heads-up to support that someone new registered (the relay emails it).
         try { TN.errlog.sendReport(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], "New account", `${first.value.trim()} ${last.value.trim()} registered (${drive.account() || "no email"})`, () => ({ screen: "sign-up" })); } catch (e) { /* ignore */ }
-        if (document.body.classList.contains("gated")) { unlockApp(); document.dispatchEvent(new Event("tn-registered")); return; }
+        if (document.body.classList.contains("gated")) { unlockApp(); accountCreatedScreen(first.value.trim()); return; }
         retry();
       } catch (e) { msg.textContent = e.message || "Couldn't create your account."; go.disabled = false; }
     });

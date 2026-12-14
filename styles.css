@@ -911,3 +911,7 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .auth-welcome .tw-sub { color: var(--text); }
 .remember-row { color: var(--muted); }
 .tw-note { color: var(--muted); }
+.ok-ring { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--title, var(--text)); display: flex; align-items: center; justify-content: center; margin-bottom: 6px; }
+.ok-ring svg { width: 32px; height: 32px; stroke: var(--title, var(--text)); stroke-width: 2.4; }
+.ok-line { color: var(--muted); margin: 0; }
+.tw-slogan { margin: 4px 0 10px; font-size: 15px; font-weight: 600; color: var(--title, var(--text)); white-space: nowrap; }

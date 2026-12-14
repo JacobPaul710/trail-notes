@@ -828,6 +828,7 @@
     go.addEventListener("click", () => { wrap.remove(); document.dispatchEvent(new Event("tn-registered")); });
     wrap.append(ring, el("h2", "tw-title", `You're all set, ${firstName}`), el("p", "tw-sub ok-line", "Your account is ready."), el("p", "tw-slogan", "Get started scouting smarter!"), go);
     document.body.append(wrap);
+    if (TN.topoglow) TN.topoglow.attach(wrap, true);
     go.focus();
   }
   /** The first screen for someone with no account on this phone: Sign in or Create account, plus Remember me. Both go through Google. */
@@ -853,6 +854,7 @@
     legal.append(t, " and ", pv, ".");
     wrap.append(logo, el("h2", "tw-title", "Welcome to Trail Notes"), el("p", "tw-sub", "Scout smarter."), cont, rl, note, legal);
     document.body.append(wrap);
+    if (TN.topoglow) TN.topoglow.attach(wrap, true);
   }
   async function enforceAccount() {
     if (!(TN.config || {}).ACCOUNTS_REQUIRED) return;
@@ -4092,6 +4094,7 @@
     const back = drive.handleReturn();
     if (back === "signed-in") { TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } }
     renderNet();
+    if (TN.topoglow) TN.topoglow.attach(document.body, false);   // the faint light that runs along the topo lines
     renderModelStatus();
     if (stt.checkBundled) stt.checkBundled().then((b) => { if (b) { state.bundled = true; renderModelStatus(); } });
 

@@ -903,3 +903,11 @@ body.gated .back-btn, body.gated .menu-btn { display: none !important; }
 .auth-welcome { background: var(--bg, #0d140f); }
 .auth-welcome::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: var(--topo); opacity: calc(var(--topo-opacity) * 0.55); -webkit-mask-image: var(--topo-mask); mask-image: var(--topo-mask); -webkit-mask-size: 1200px; mask-size: 1200px; }
 .auth-welcome > * { position: relative; }
+body:has(.auth-welcome) .sheet-wrap { z-index: 400; }
+body:has(.auth-welcome) .toast { z-index: 410; }
+.auth-welcome .tw-start { background: var(--btn-top); color: var(--btn-text); border: 0; border-radius: 12px; font: inherit; font-weight: 700; min-height: 48px; }
+.auth-welcome .tw-alt { color: var(--accent); border-color: var(--accent); }
+.auth-welcome .tw-title { color: var(--title, var(--text)); }
+.auth-welcome .tw-sub { color: var(--text); }
+.remember-row { color: var(--muted); }
+.tw-note { color: var(--muted); }

@@ -862,7 +862,7 @@
     const wrap = el("div", "tour-welcome auth-welcome");
     wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "Welcome to Trail Notes");
     const logo = el("img", "tw-logo"); logo.src = "img/logo-mark.svg"; logo.alt = "";
-    const UNDER_CONSTRUCTION = true;   // sign-in is not switched on yet: the button says so. Set to false when it is.
+    const UNDER_CONSTRUCTION = false;   // sign-in is not switched on yet: the button says so. Set to false when it is.
     const go = () => {
       if (UNDER_CONSTRUCTION) {
         const was = cont.textContent; cont.textContent = "Under construction"; cont.disabled = true;
@@ -3204,7 +3204,7 @@
         }
         const audio = new Audio(URL.createObjectURL(new Blob([r.buffer], { type: r.mime })));
         audio.dataset.id = String(r.id);
-        audio.onended = () => (playing = null);
+        audio.onended = () => { playing = null; if (TN.sounds && TN.sounds.ambient) TN.sounds.ambient(); };
         playing = audio;
         audio.play().catch(() => toast("Couldn't play that recording."));
       });

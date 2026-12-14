@@ -9,6 +9,8 @@
 
   const reduced = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 
+  const sideOf = (pt) => { const W = Math.min(innerWidth, TILE), H = Math.min(innerHeight, TILE), d = { L: pt[0], R: W - pt[0], T: pt[1], B: H - pt[1] }; return Object.keys(d).sort((a, b) => d[a] - d[b])[0]; };   // which edge of the screen a point is nearest to
+
   /** The long lines that cross the screen, read from the same topo picture the background uses. */
   function pickLines() {
     if (lines && lines.length) return lines;   // an empty result is not kept: if the background picture loads late, the next try finds the lines
@@ -39,7 +41,7 @@
           const visPx = (last - first) / N * L * k;   // how much of this line is on the screen, in pixels
           if (visPx >= MIN_PX) {
             const pts = []; for (let j = 0; j <= 8; j++) { const pt = q0.getPointAtLength(L * (first + (last - first) * j / 8) / N); pts.push([pt.x * k, pt.y * k]); }   // where the light is, along the way (in pixels)
-            lines.push({ d, len: L, A: L * first / N, B: L * last / N, a: first / N * 100, b: last / N * 100, secs: Math.max(8, Math.min(22, visPx / SPEED)), pts });
+            lines.push({ d, sideA: sideOf(pts[0]), sideB: sideOf(pts[8]), len: L, A: L * first / N, B: L * last / N, a: first / N * 100, b: last / N * 100, secs: Math.max(8, Math.min(22, visPx / SPEED)), pts });
           }
         }
       }
@@ -60,7 +62,7 @@
       const mk = (w, op) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", ln.d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("stroke-dasharray", `0 ${Math.ceil(ln.len * 3)}`); p.dataset.op = op; p.style.opacity = "0"; svg.append(p); return p; };
       // many thin, faint layers stacked on one line: the glow fades out smoothly with no visible steps
       const glow = [34, 30, 26, 22, 18, 14, 11, 8].map((w) => mk(w, 0.034));
-      return { a: ln.a, b: ln.b, A: ln.A, B: ln.B, len: ln.len, secs: ln.secs, pts: ln.pts, layers: glow.concat([mk(3, 0.7)]) };
+      return { sideA: ln.sideA, sideB: ln.sideB, a: ln.a, b: ln.b, A: ln.A, B: ln.B, len: ln.len, secs: ln.secs, pts: ln.pts, layers: glow.concat([mk(3, 0.7)]) };
     });
     rec.box.append(svg);
   }
@@ -135,7 +137,14 @@
     if (pool.length < 2) pool = free;
     if (!s.act.length) return pool[Math.floor(Math.random() * pool.length)];   // nothing running: any line, at random
     const heads = s.act.map((a) => headAt(s, a, t));
-    const score = (i) => { const m = s.lines[i].pts[4]; return Math.min(...heads.map((h) => Math.hypot(h[0] - m[0], h[1] - m[1]))); };   // distance from the running line to the middle of this one
+    const OPP = { L: "R", R: "L", T: "B", B: "T" };
+    const runSides = s.act.map((a) => s.lines[a.i]);
+    // Two lines should not use the same side of the screen at all (entry or exit): fewest shared sides wins, then an opposite side is best.
+    const shared = (i) => { const m = new Set([s.lines[i].sideA, s.lines[i].sideB]); let n = 0; for (const r of runSides) { if (m.has(r.sideA)) n++; if (m.has(r.sideB)) n++; } return n; };
+    const opposite = (i) => runSides.some((r) => OPP[r.sideA] === s.lines[i].sideA || OPP[r.sideB] === s.lines[i].sideA);
+    const least = Math.min(...pool.map(shared));
+    pool = pool.filter((i) => shared(i) === least);
+    const score = (i) => (opposite(i) ? 100000 : 0) + Math.min(...heads.map((h) => Math.hypot(h[0] - s.lines[i].pts[4][0], h[1] - s.lines[i].pts[4][1])));
     pool.sort((x, y) => score(y) - score(x));
     const top = pool.slice(0, Math.min(3, pool.length));
     return top[Math.floor(Math.random() * top.length)];

@@ -842,16 +842,16 @@
       sessionStorage.setItem("tn-return-view", "plan");
       drive.signIn(true);
     };
-    const cont = el("button", "tw-start", "Continue with Google"); cont.type = "button";
+    const cont = el("button", "tw-start", "Start here"); cont.type = "button";
     cont.addEventListener("click", go);
     const rl = el("label", "agree-row remember-row"), remember = el("input"); remember.type = "checkbox"; remember.checked = true;
     rl.append(remember, el("span", "", "Remember me"));
     const note = el("p", "tw-note", "");
-    const legal = el("p", "tw-note"); legal.append("By continuing you agree to the ");
+    const legal = el("p", "tw-note tw-legal"); legal.append("By continuing you agree to the ");
     const t = el("a", "", "Terms"); t.href = "terms.html"; t.target = "_blank"; t.rel = "noopener";
     const pv = el("a", "", "Privacy Policy"); pv.href = "privacy.html"; pv.target = "_blank"; pv.rel = "noopener";
     legal.append(t, " and ", pv, ".");
-    wrap.append(logo, el("h2", "tw-title", "Welcome to Trail Notes"), el("p", "tw-sub", "Scout smarter. Start here."), cont, rl, note, legal);
+    wrap.append(logo, el("h2", "tw-title", "Welcome to Trail Notes"), el("p", "tw-sub", "Scout smarter."), cont, rl, note, legal);
     document.body.append(wrap);
   }
   async function enforceAccount() {

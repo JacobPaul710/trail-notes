@@ -900,3 +900,6 @@ body.gated .back-btn, body.gated .menu-btn { display: none !important; }
 .remember-row { justify-content: center; color: #cfd8d1; }
 .tw-note { margin: 0; font-size: 12px; color: #9fb0a4; }
 .tw-note a { color: inherit; text-decoration: underline; }
+.auth-welcome { background: var(--bg, #0d140f); }
+.auth-welcome::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: var(--topo); opacity: calc(var(--topo-opacity) * 0.55); -webkit-mask-image: var(--topo-mask); mask-image: var(--topo-mask); -webkit-mask-size: 1200px; mask-size: 1200px; }
+.auth-welcome > * { position: relative; }

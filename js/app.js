@@ -868,12 +868,8 @@
       sessionStorage.setItem("tn-return-view", "plan");
       drive.signIn(true);
     };
-    // TEMPORARY: five button looks, each with a letter, so the best one can be picked. Only one will stay.
-    const cont = el("div", "tw-picks");
-    for (const k of ["d", "f", "g", "h"]) {
-      const b = el("button", `tw-start tw-v-${k}`); b.type = "button"; b.append(el("span", "tw-pick-letter", k.toUpperCase()), "Start here");
-      b.addEventListener("click", go); cont.append(b);
-    }
+    const cont = el("button", "tw-start", "Start here"); cont.type = "button";
+    cont.addEventListener("click", go);
     const rl = el("label", "agree-row remember-row"), remember = el("input"); remember.type = "checkbox"; remember.checked = true;
     rl.append(remember, el("span", "", "Remember me"));
     const note = el("p", "tw-note", "");
@@ -1019,7 +1015,7 @@
     const row = el("div", "confirm-row"), later = el("button", "btn-ghost", "Maybe later"), join = el("button", "btn-primary", "Join");
     later.type = join.type = "button";
     let done = false;
-    const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
+    const finish = (v) => { if (done) return; done = true; closeSheet(); $("sheet-wrap").classList.remove("bw"); resolve(v); };
     later.addEventListener("click", () => finish(false)); join.addEventListener("click", () => finish(true));
     row.append(later, join); body.append(row); openSheet("Join Nearby scouts?", body, { center: true, noFocus: true, noClose: true });   // no X: they pick Maybe later or Join
   });
@@ -4003,14 +3999,14 @@
     document.querySelectorAll(".ver-hit").forEach((b) => b.addEventListener("click", checkForUpdate));
     // A newer version is published: a pop-up asks "Update now?" (Yes updates, No waits until the app is opened again).
     let askedFor = "";
-    const askYesNo = (title, text) => new Promise((resolve) => {
+    const askYesNo = (title, text, bw) => new Promise((resolve) => {
       const body = el("div"); body.append(el("p", "confirm-text", text));
       const row = el("div", "confirm-row"), no = el("button", "btn-ghost", "No"), yes = el("button", "btn-primary", "Yes");
       no.type = yes.type = "button";
       let done = false;
       const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
       no.addEventListener("click", () => finish(false)); yes.addEventListener("click", () => finish(true));
-      row.append(no, yes); body.append(row); openSheet(title, body, { center: true, noFocus: true, noClose: true });   // Yes / No only, no X
+      row.append(no, yes); body.append(row); openSheet(title, body, { center: true, noFocus: true, noClose: true }); if (bw) $("sheet-wrap").classList.add("bw");   // Yes / No only, no X
     });
     async function offerUpdate() {
       if (!navigator.onLine || verBusy || rec || !$("sheet-wrap").hidden || (TN.tour && TN.tour.running())) return;
@@ -4022,7 +4018,7 @@
         const label = theirs.join(".");
         if (askedFor === label || !$("sheet-wrap").hidden || rec) return;   // asked once since the app was opened
         askedFor = label;
-        if (!(await askYesNo("Update available", `Version ${label} is ready to install. Update now?`))) return;
+        if (!(await askYesNo("Update available", `Version ${label} is ready to install. Update now?`, true))) return;
         verBusy = true;
         try {
           toast("Updating…", true);

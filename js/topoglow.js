@@ -3,7 +3,7 @@
 // Never more than two lines alive at once; off when the phone has Reduce Motion on, and paused while the app is in the background.
 (function (root) {
   const NS = "http://www.w3.org/2000/svg";
-  const FADE_S = 5, MAX_ALIVE = 2, TILE = 1200, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
+  const FADE_S = 5, MAX_ALIVE = 2, MIN_PX = 150, TILE = 1200, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
   const hosts = [];   // { box, lines, act, last, used }
   let lines = null, raf = 0;
 
@@ -11,14 +11,14 @@
 
   /** The long lines that cross the screen, read from the same topo picture the background uses. */
   function pickLines() {
-    if (lines) return lines;
+    if (lines && lines.length) return lines;   // an empty result is not kept: if the background picture loads late, the next try finds the lines
     lines = [];
     try {
       const raw = getComputedStyle(document.documentElement).getPropertyValue("--topo-mask") || "";
       const m = raw.match(/base64,([^"')\s]+)/);
       if (!m) return lines;
       const doc = new DOMParser().parseFromString(atob(m[1]), "image/svg+xml");
-      const k = TILE / SRC, vw = innerWidth / k, vh = innerHeight / k;
+      const k = TILE / SRC, vw = Math.min(innerWidth, TILE) / k, vh = Math.min(innerHeight, TILE) / k;   // the glow picture is one 1200px tile
       const probe = document.createElementNS(NS, "svg");
       probe.setAttribute("viewBox", `0 0 ${SRC} ${SRC}`); probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden";
       document.body.append(probe);
@@ -27,18 +27,20 @@
           if (d.length < 40) continue;
           const q = document.createElementNS(NS, "path"); q.setAttribute("d", d); probe.append(q);
           const L = q.getTotalLength(), N = Math.max(20, Math.min(500, Math.ceil(L / 5)));
-          let first = -1, last = -1;
-          for (let i = 0; i <= N; i++) { const pt = q.getPointAtLength(L * i / N); if (pt.x >= 0 && pt.x <= vw && pt.y >= 0 && pt.y <= vh) { if (first < 0) first = i; last = i; } }
+          let first = -1, last = -1, inside = 0;
+          for (let i = 0; i <= N; i++) { const pt = q.getPointAtLength(L * i / N); if (pt.x >= 0 && pt.x <= vw && pt.y >= 0 && pt.y <= vh) { if (first < 0) first = i; last = i; inside++; } }
           const q0 = q;
-          if (first < 0) { q.remove(); continue; }
+          if (first < 0 || inside !== last - first + 1) { q.remove(); continue; }   // never on the screen, or it leaves and comes back (that would look like a gap)
           // Only lines that run in from one edge of the screen and out through an edge: no closed circles, no lines that start or stop in the middle.
           const e = 10, atEdge = (pt) => pt.x <= e || pt.x >= vw - e || pt.y <= e || pt.y >= vh - e;
           const p0 = q0.getPointAtLength(0), p1 = q0.getPointAtLength(L);
           if (Math.hypot(p0.x - p1.x, p0.y - p1.y) < 8 || /z\s*$/i.test(d.trim())) continue;   // a closed loop
           if (!atEdge(q0.getPointAtLength(L * first / N)) || !atEdge(q0.getPointAtLength(L * last / N))) continue;
-          q.remove();
           const visPx = (last - first) / N * L * k;   // how much of this line is on the screen, in pixels
-          if (visPx >= Math.max(innerWidth, innerHeight) * 0.5) lines.push({ d, a: first / N * 100, b: last / N * 100, secs: Math.max(8, Math.min(22, visPx / SPEED)) });
+          if (visPx >= MIN_PX) {
+            const pts = []; for (let j = 0; j <= 8; j++) { const pt = q0.getPointAtLength(L * (first + (last - first) * j / 8) / N); pts.push([pt.x * k, pt.y * k]); }   // where the light is, along the way (in pixels)
+            lines.push({ d, len: L, A: L * first / N, B: L * last / N, a: first / N * 100, b: last / N * 100, secs: Math.max(8, Math.min(22, visPx / SPEED)), pts });
+          }
         }
       }
       probe.remove();
@@ -47,25 +49,46 @@
     return lines;
   }
 
+  /** (Re)draw the lines inside one glow box for the current screen size. */
+  function populate(rec) {
+    const ds = pickLines();
+    rec.box.replaceChildren(); rec.act = []; rec.used = []; rec.last = -99; rec.lines = [];
+    if (!ds.length) return;
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", `0 0 ${SRC} ${SRC}`);
+    svg.style.cssText = `width:${TILE}px;height:${TILE}px`;
+    rec.lines = ds.map((ln) => {
+      const mk = (w, op) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", ln.d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("stroke-dasharray", `0 ${Math.ceil(ln.len * 3)}`); p.dataset.op = op; p.style.opacity = "0"; svg.append(p); return p; };
+      // many thin, faint layers stacked on one line: the glow fades out smoothly with no visible steps
+      const glow = [34, 30, 26, 22, 18, 14, 11, 8].map((w) => mk(w, 0.034));
+      return { a: ln.a, b: ln.b, A: ln.A, B: ln.B, len: ln.len, secs: ln.secs, pts: ln.pts, layers: glow.concat([mk(3, 0.7)]) };
+    });
+    rec.box.append(svg);
+  }
+
   /** Put the glow inside `host` (the page, or a full-screen overlay that has its own background). */
   function attach(host, overlay) {
     if (reduced()) return;
-    const ds = pickLines(); if (!ds.length) return;
+    if (!pickLines().length) { let n = 0; const again = () => { if (!host.isConnected || ++n > 10) return; if (pickLines().length) attach(host, overlay); else setTimeout(again, 500); }; setTimeout(again, 500); return; }
     const box = document.createElement("div"); box.className = "topo-glow" + (overlay ? " on-overlay" : "");
     box.setAttribute("aria-hidden", "true");
-    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", `0 0 ${SRC} ${SRC}`);
-    svg.style.cssText = `width:${TILE}px;height:${TILE}px`;
-    const made = ds.map((ln) => {
-      const mk = (w, op) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", ln.d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("pathLength", "100"); p.setAttribute("stroke-dasharray", "0 300"); p.dataset.op = op; p.style.opacity = "0"; svg.append(p); return p; };
-      // many thin, faint layers stacked on one line: the glow fades out smoothly with no visible steps
-      const glow = [34, 30, 26, 22, 18, 14, 11, 8].map((w) => mk(w, 0.034));
-      return { a: ln.a, b: ln.b, secs: ln.secs, layers: glow.concat([mk(3, 0.7)]) };
-    });
-    box.append(svg);
+    const rec = { box, lines: [], act: [], last: -99, used: [] };
+    populate(rec);
     host.prepend(box);
-    hosts.push({ box, lines: made, act: [], last: -99, used: [] });
+    hosts.push(rec);
     if (!raf) raf = requestAnimationFrame(tick);
   }
+
+  // Turning the phone (or any size change) means different lines cross the screen: pick them again.
+  let resizeT = 0, sizeKey = `${innerWidth}x${innerHeight}`;
+  addEventListener("resize", () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      const key = `${innerWidth}x${innerHeight}`;
+      if (key === sizeKey) return;
+      sizeKey = key; lines = null;
+      for (const h of hosts) if (h.box.isConnected) populate(h);
+    }, 350);
+  });
 
   function tick(ms) {
     raf = 0;
@@ -76,27 +99,48 @@
     for (let h = hosts.length - 1; h >= 0; h--) {
       const s = hosts[h];
       if (!s.box.isConnected) { hosts.splice(h, 1); continue; }
+      if (!s.lines.length) continue;
       s.act = s.act.filter((a) => {
         const L = s.lines[a.i], age = t - a.t0;
-        if (age >= L.secs + FADE_S) { for (const e of L.layers) e.style.opacity = "0"; return false; }
-        const filling = age < L.secs;
-        const head = L.a + Math.min(age / L.secs, 1) * (L.b - L.a);
-        const fade = (filling ? 1 : 1 - (age - L.secs) / FADE_S) * Math.min(age / 1.5, 1);   // eases in as it starts, fades out at the end
-        const dash = `${Math.max(0, head - L.a).toFixed(2)} 300`, off = (-L.a).toFixed(2), op = (k) => (fade * k).toFixed(3);
-        for (const e of L.layers) { e.setAttribute("stroke-dasharray", dash); e.setAttribute("stroke-dashoffset", off); e.style.opacity = op(e.dataset.op); }
+        if (age >= a.secs + FADE_S) { for (const e of L.layers) e.style.opacity = "0"; return false; }
+        const filling = age < a.secs;
+        const lit = Math.min(age / a.secs, 1) * (L.B - L.A);   // how far the light has travelled, in the line's own units
+        const fade = (filling ? 1 : 1 - (age - a.secs) / FADE_S) * Math.min(age / 1.5, 1);   // eases in as it starts, fades out at the end
+        // One lit stretch that starts exactly where the line comes onto the screen. Real lengths only (no pathLength, no negative offset): iPhone Safari handles these the same as every other browser.
+        const gap = Math.ceil(L.len * 3), dash = `${lit.toFixed(2)} ${gap}`, off = (lit + gap - L.A).toFixed(2);
+        for (const e of L.layers) { e.setAttribute("stroke-dasharray", dash); e.setAttribute("stroke-dashoffset", off); e.style.opacity = (fade * e.dataset.op).toFixed(3); }
         return true;
       });
-      // The next line starts when the newest one is about halfway across (somewhere between 40% and 60%, so it isn't predictable).
+      // The next line starts when the newest one is about a third of the way across (somewhere between 25% and 40%, so it isn't predictable).
       const newest = s.act[s.act.length - 1];
-      if (!newest || (s.act.length < MAX_ALIVE && t - newest.t0 >= s.lines[newest.i].secs * newest.frac)) {
-        let i, n = 0;
-        do { i = Math.floor(Math.random() * s.lines.length); n++; } while ((s.act.some((a) => a.i === i) || s.used.includes(i)) && n < 30);
-        s.used.push(i); if (s.used.length > 5) s.used.shift();
-        s.act.push({ i, t0: t, frac: 0.4 + Math.random() * 0.2 }); s.last = t;
+      if (!newest || (s.act.length < MAX_ALIVE && t - newest.t0 >= newest.secs * newest.frac)) {
+        const i = pickNext(s, t);
+        if (i >= 0) { s.used.push(i); if (s.used.length > 4) s.used.shift(); s.act.push({ i, t0: t, frac: 0.25 + Math.random() * 0.15, secs: s.lines[i].secs * (0.85 + Math.random() * 0.3) }); s.last = t; }
       }
     }
   }
 
+  /** Where the light is on a running line right now, in pixels. */
+  function headAt(s, a, t) {
+    const L = s.lines[a.i], f = Math.max(0, Math.min((t - a.t0) / a.secs, 1)) * 8, j = Math.min(7, Math.floor(f)), r = f - j;
+    return [L.pts[j][0] + (L.pts[j + 1][0] - L.pts[j][0]) * r, L.pts[j][1] + (L.pts[j + 1][1] - L.pts[j][1]) * r];
+  }
+
+  /** Pick the next line: never one that is already running, not one used a moment ago, and preferably far from the one that is running (so the light is spread around the screen). Random among the best few, so there is no pattern. */
+  function pickNext(s, t) {
+    const free = [];
+    for (let i = 0; i < s.lines.length; i++) if (!s.act.some((a) => a.i === i)) free.push(i);
+    if (!free.length) return -1;
+    let pool = free.filter((i) => !s.used.includes(i));
+    if (pool.length < 2) pool = free;
+    if (!s.act.length) return pool[Math.floor(Math.random() * pool.length)];   // nothing running: any line, at random
+    const heads = s.act.map((a) => headAt(s, a, t));
+    const score = (i) => { const m = s.lines[i].pts[4]; return Math.min(...heads.map((h) => Math.hypot(h[0] - m[0], h[1] - m[1]))); };   // distance from the running line to the middle of this one
+    pool.sort((x, y) => score(y) - score(x));
+    const top = pool.slice(0, Math.min(3, pool.length));
+    return top[Math.floor(Math.random() * top.length)];
+  }
+
   root.TN = root.TN || {};
-  root.TN.topoglow = { attach };
+  root.TN.topoglow = { attach, _lines: () => pickLines(), _hosts: () => hosts };
 })(typeof window !== "undefined" ? window : globalThis);

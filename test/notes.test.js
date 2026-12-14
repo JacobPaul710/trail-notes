@@ -343,3 +343,10 @@ test("timing: the GoPro's clock answer is read in a few spellings", () => {
   assert.equal(T.parseCameraClock('{"date":"2026-10-08","time":"14:22:05"}'), want);
   assert.equal(T.parseCameraClock({ nothing: 1 }), null);
 });
+
+test("rowsToTrails: with a Status column only Planned (and already Tracked) trails come in", () => {
+  const rows = [["#", "Trail name", "Date", "Status"], ["1", "Eagle Rock", "", "Planned"], ["2", "Rejected Road", "", "Rejected"], ["3", "Done Loop", "", "Tracked"], ["4", "Blank Trail", "", ""], ["5", "Planned two", "", "planned"]];
+  assert.deepEqual(rowsToTrails(rows).trails.map((t) => t.number), [1, 3, 5]);   // Planned, plus Tracked (already done); Rejected and blank are left out
+  const none = rowsToTrails([["#", "Trail name"], ["1", "A"], ["2", "B"]]);
+  assert.equal(none.trails.length, 2);
+});

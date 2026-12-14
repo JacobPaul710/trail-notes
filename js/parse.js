@@ -155,7 +155,10 @@
       const iName = head.findIndex((h, i) => i !== iNum && isName(h));
       if (iNum < 0 || iName < 0) continue;
       const iDate = head.findIndex(isDate);
-      const lines = clean.slice(r + 1).map((row) => [row[iNum] || "", row[iName] || "", iDate >= 0 ? row[iDate] || "" : ""].join("\t"));
+      const iStatus = head.findIndex((h) => /^status$/i.test(h));
+      // A sheet with a Status column: only Planned trails come in (the rest were rejected), plus Tracked ones that are already done. No Status column: every trail comes in.
+      const keep = (row) => iStatus < 0 || /^(planned|tracked)$/i.test(row[iStatus] || "");
+      const lines = clean.slice(r + 1).filter(keep).map((row) => [row[iNum] || "", row[iName] || "", iDate >= 0 ? row[iDate] || "" : ""].join("\t"));
       return parseTrailList(lines.join("\n"));
     }
     return parseTrailList(clean.map((row) => row.filter(Boolean).join("\t")).join("\n"));

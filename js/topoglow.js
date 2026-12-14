@@ -113,9 +113,11 @@
         for (const e of L.layers) { e.setAttribute("stroke-dasharray", dash); e.setAttribute("stroke-dashoffset", off); e.style.opacity = (fade * e.dataset.op).toFixed(3); }
         return true;
       });
-      // The next line starts when the newest one is about a third of the way across (somewhere between 25% and 40%, so it isn't predictable).
-      const newest = s.act[s.act.length - 1];
-      if (!newest || (s.act.length < MAX_ALIVE && t - newest.t0 >= newest.secs * newest.frac)) {
+      // A line counts as done the moment it reaches the edge; its fade-out doesn't hold anything up. Up to two lines travel at once,
+      // and the second one starts when the first is a quarter to two-fifths of the way across, so they never start together.
+      const moving = s.act.filter((a) => t - a.t0 < a.secs), lead = moving[moving.length - 1];
+      const ready = !lead || (moving.length < MAX_ALIVE && t - lead.t0 >= lead.secs * lead.frac);
+      if (ready && (!moving.length || t - s.last >= 1.5)) {
         const i = pickNext(s, t);
         if (i >= 0) { s.used.push(i); if (s.used.length > 4) s.used.shift(); s.act.push({ i, t0: t, frac: 0.25 + Math.random() * 0.15, secs: s.lines[i].secs * (0.85 + Math.random() * 0.3) }); s.last = t; }
       }

@@ -3647,7 +3647,7 @@
     for (const l of document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')) {
       l.setAttribute("href", l.getAttribute("href").replace(/(-(dusk|mono))?\.png$/, (t === "green" ? "" : `-${t}`) + ".png"));
     }
-    for (const img of document.querySelectorAll(".brand-icon")) img.setAttribute("src", `img/brand-${t}.png`);
+    for (const img of document.querySelectorAll(".brand-icon")) img.setAttribute("src", "img/brand-green.png");
     for (const b of document.querySelectorAll(".theme-opt")) b.setAttribute("aria-checked", String(b.dataset.theme === t));
     $("mode-toggle").setAttribute("aria-checked", String(m === "night"));
     const meta = document.querySelector('meta[name="theme-color"]');

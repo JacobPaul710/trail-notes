@@ -85,6 +85,8 @@
     if (!raf) raf = requestAnimationFrame(tick);
   }
 
+  const LOGO_A = "M60.80,56.00 Q62,56 61.35,54.99 L42.82,26.37 Q40,22 37.47,26.55 L31.46,37.38 Q30,40 28.08,37.70 L22.56,31.07 Q20,28 17.84,31.36 L2.65,54.99 Q2,56 3.20,56.00 Z";
+  const LOGO_B = "M45.26,56.00 Q46.22,56 45.70,55.19 L32.27,34.43 Q30.006,30.942 27.99,34.58 L23.80,42.11 Q22.636,44.208 21.10,42.36 L17.31,37.82 Q15.266,35.364 13.54,38.06 L2.52,55.19 Q2,56 2.96,56.00 Z";
   /** A glowing line that runs behind a button or a line of text fades there (about 80-85% dimmer), so the words stay easy to read. The button and text themselves are not touched. */
   function dimBehind(rec) {
     const box = rec.box; if (!box.isConnected || !rec.host) return;
@@ -94,7 +96,6 @@
     for (const el of rec.host.querySelectorAll(".tw-title, .tw-sub")) {   // just the words, not the whole row
       const g = document.createRange(); g.selectNodeContents(el); items.push({ r: g.getBoundingClientRect(), pad: 12, op: 0.2 });
     }
-    for (const el of rec.host.querySelectorAll(".tw-logo")) items.push({ r: el.getBoundingClientRect(), pad: 4, op: 0.2 });   // the glass mountains
     for (const el of rec.host.querySelectorAll(".tw-legal, .tw-ver")) {   // the small print at the bottom
       const g = document.createRange(); g.selectNodeContents(el); items.push({ r: g.getBoundingClientRect(), pad: 8, op: 0.2 });
     }
@@ -106,9 +107,16 @@
       const gr = Math.round(op * 255).toString(16).padStart(2, "0");
       d += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${rad}" fill="#${gr}${gr}${gr}"/>`;
     }
+    let logo = "";   // the glass mountains: dim only where a line is behind the mountain shapes themselves (not the empty space around them)
+    for (const el of rec.host.querySelectorAll(".tw-logo")) {
+      const r = el.getBoundingClientRect(); if (!r.width) continue;
+      const sx = r.width / 68, sy = r.height / 54, tx = r.left - b.left + 2 * sx, ty = r.top - b.top - 8 * sy;
+      logo += `<g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)})" fill="#333" stroke="#333" stroke-width="1.2" stroke-linejoin="round"><path d="${LOGO_A}"/><path d="${LOGO_B}"/></g>`;
+    }
+    if (logo) d += `</g><g filter="url(#f2)">${logo}`;
     if (!d) { box.style.removeProperty("mask-image"); box.style.removeProperty("-webkit-mask-image"); return; }
     // white = the line shows; the dim patches are blurred at the edges so there is no hard cut
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs><filter id="f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/><g filter="url(#f)">${d}</g></mask></defs><rect width="${W}" height="${H}" fill="#000" mask="url(#m)"/></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs><filter id="f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><filter id="f2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/><g filter="url(#f)">${d}</g></mask></defs><rect width="${W}" height="${H}" fill="#000" mask="url(#m)"/></svg>`;
     const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
     for (const k of ["mask-image", "-webkit-mask-image"]) box.style.setProperty(k, url);
     for (const k of ["mask-size", "-webkit-mask-size"]) box.style.setProperty(k, "100% 100%");

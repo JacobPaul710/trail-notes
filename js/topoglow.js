@@ -94,6 +94,10 @@
     for (const el of rec.host.querySelectorAll(".tw-title, .tw-sub")) {   // just the words, not the whole row
       const g = document.createRange(); g.selectNodeContents(el); items.push({ r: g.getBoundingClientRect(), pad: 12, op: 0.2 });
     }
+    for (const el of rec.host.querySelectorAll(".tw-logo")) items.push({ r: el.getBoundingClientRect(), pad: 4, op: 0.2 });   // the glass mountains
+    for (const el of rec.host.querySelectorAll(".tw-legal, .tw-ver")) {   // the small print at the bottom
+      const g = document.createRange(); g.selectNodeContents(el); items.push({ r: g.getBoundingClientRect(), pad: 8, op: 0.2 });
+    }
     for (const el of rec.host.querySelectorAll(".remember-row")) items.push({ r: el.getBoundingClientRect(), pad: 6, op: 0.2 });
     let d = "";
     for (const { r, pad, op } of items) {

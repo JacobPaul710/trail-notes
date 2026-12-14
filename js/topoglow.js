@@ -3,7 +3,7 @@
 // Never more than two lines alive at once; off when the phone has Reduce Motion on, and paused while the app is in the background.
 (function (root) {
   const NS = "http://www.w3.org/2000/svg";
-  const FILL_S = 9, FADE_S = 4.5, MAX_ALIVE = 2, GAP_S = 6.75, TILE = 1200, SRC = 1600;
+  const FADE_S = 5, MAX_ALIVE = 2, GAP_S = 7, TILE = 1200, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
   const hosts = [];   // { box, lines, act, last, used }
   let lines = null, raf = 0, frameSkip = 0;
 
@@ -26,14 +26,17 @@
         for (const d of (p.getAttribute("d") || "").split(/(?=M)/)) {   // each path holds many separate lines
           if (d.length < 40) continue;
           const q = document.createElementNS(NS, "path"); q.setAttribute("d", d); probe.append(q);
-          const b = q.getBBox();
-          const crosses = b.x < vw && b.x + b.width > 0 && b.y < vh && b.y + b.height > 0;
-          if (crosses && (b.width > vw * 0.7 || b.height > vh * 0.45)) lines.push(d);
+          const L = q.getTotalLength(), N = Math.max(20, Math.min(500, Math.ceil(L / 5)));
+          let first = -1, last = -1;
+          for (let i = 0; i <= N; i++) { const pt = q.getPointAtLength(L * i / N); if (pt.x >= 0 && pt.x <= vw && pt.y >= 0 && pt.y <= vh) { if (first < 0) first = i; last = i; } }
           q.remove();
+          if (first < 0) continue;
+          const visPx = (last - first) / N * L * k;   // how much of this line is on the screen, in pixels
+          if (visPx >= Math.max(innerWidth, innerHeight) * 0.5) lines.push({ d, a: first / N * 100, b: last / N * 100, secs: Math.max(8, Math.min(22, visPx / SPEED)) });
         }
       }
       probe.remove();
-      if (lines.length > 14) lines = lines.filter((_, i) => i % Math.ceil(lines.length / 14) === 0);
+      if (lines.length > 16) lines = lines.filter((_, i) => i % Math.ceil(lines.length / 16) === 0);
     } catch (e) { lines = []; }
     return lines;
   }
@@ -46,9 +49,9 @@
     box.setAttribute("aria-hidden", "true");
     const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", `0 0 ${SRC} ${SRC}`);
     svg.style.cssText = `width:${TILE}px;height:${TILE}px`;
-    const made = ds.map((d) => {
-      const mk = (w, op) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("pathLength", "100"); p.setAttribute("stroke-dasharray", "0 300"); p.dataset.op = op; p.style.opacity = "0"; svg.append(p); return p; };
-      return { halo: mk(5, 0.1), core: mk(1.8, 0.3) };
+    const made = ds.map((ln) => {
+      const mk = (w, op) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", ln.d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("pathLength", "100"); p.setAttribute("stroke-dasharray", "0 300"); p.dataset.op = op; p.style.opacity = "0"; svg.append(p); return p; };
+      return { a: ln.a, b: ln.b, secs: ln.secs, glow: mk(14, 0.07), halo: mk(6, 0.2), core: mk(2, 0.62) };
     });
     box.append(svg);
     host.prepend(box);
@@ -66,16 +69,16 @@
       const s = hosts[h];
       if (!s.box.isConnected) { hosts.splice(h, 1); continue; }
       s.act = s.act.filter((a) => {
-        const L = s.lines[a.i], age = t - a.t0;
-        if (age >= FILL_S + FADE_S) { L.halo.style.opacity = L.core.style.opacity = "0"; return false; }
-        const head = Math.min(age / FILL_S, 1) * 100, fade = age < FILL_S ? 1 : 1 - (age - FILL_S) / FADE_S;
-        for (const e of [L.halo, L.core]) { e.setAttribute("stroke-dasharray", `${head.toFixed(1)} 300`); e.style.opacity = (fade * e.dataset.op).toFixed(3); }
+        const L = s.lines[a.i], age = t - a.t0, E = [L.glow, L.halo, L.core];
+        if (age >= L.secs + FADE_S) { for (const e of E) e.style.opacity = "0"; return false; }
+        const head = L.a + Math.min(age / L.secs, 1) * (L.b - L.a), fade = age < L.secs ? 1 : 1 - (age - L.secs) / FADE_S;
+        for (const e of E) { e.setAttribute("stroke-dasharray", `${Math.max(0, head - L.a).toFixed(2)} 300`); e.setAttribute("stroke-dashoffset", (-L.a).toFixed(2)); e.style.opacity = (fade * e.dataset.op).toFixed(3); }
         return true;
       });
-      if (s.act.length < MAX_ALIVE && t - s.last > GAP_S) {
+      if (s.act.length === 0 || (s.act.length < MAX_ALIVE && t - s.last > GAP_S)) {   // the screen is never empty
         let i, n = 0;
         do { i = Math.floor(Math.random() * s.lines.length); n++; } while ((s.act.some((a) => a.i === i) || s.used.includes(i)) && n < 30);
-        s.used.push(i); if (s.used.length > 4) s.used.shift();
+        s.used.push(i); if (s.used.length > 5) s.used.shift();
         s.act.push({ i, t0: t }); s.last = t;
       }
     }

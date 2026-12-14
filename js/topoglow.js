@@ -3,7 +3,7 @@
 // Never more than two lines alive at once; off when the phone has Reduce Motion on, and paused while the app is in the background.
 (function (root) {
   const NS = "http://www.w3.org/2000/svg";
-  const FADE_S = 5, MAX_ALIVE = 2, GAP_S = 7, TILE = 1200, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
+  const FADE_S = 5, MAX_ALIVE = 2, TILE = 1200, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
   const hosts = [];   // { box, lines, act, last, used }
   let lines = null, raf = 0;
 
@@ -57,7 +57,9 @@
     svg.style.cssText = `width:${TILE}px;height:${TILE}px`;
     const made = ds.map((ln) => {
       const mk = (w, op) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", ln.d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("pathLength", "100"); p.setAttribute("stroke-dasharray", "0 300"); p.dataset.op = op; p.style.opacity = "0"; svg.append(p); return p; };
-      return { a: ln.a, b: ln.b, secs: ln.secs, g1: mk(32, 0.06), g2: mk(20, 0.09), halo: mk(11, 0.3), core: mk(3, 0.75), l1: mk(3, 0.34), l2: mk(3, 0.19), l3: mk(3, 0.09) };
+      // many thin, faint layers stacked on one line: the glow fades out smoothly with no visible steps
+      const glow = [34, 30, 26, 22, 18, 14, 11, 8].map((w) => mk(w, 0.034));
+      return { a: ln.a, b: ln.b, secs: ln.secs, layers: glow.concat([mk(3, 0.7)]) };
     });
     box.append(svg);
     host.prepend(box);
@@ -75,22 +77,22 @@
       const s = hosts[h];
       if (!s.box.isConnected) { hosts.splice(h, 1); continue; }
       s.act = s.act.filter((a) => {
-        const L = s.lines[a.i], age = t - a.t0, main = [L.g1, L.g2, L.halo, L.core], all = main.concat([L.l1, L.l2, L.l3]);
-        if (age >= L.secs + FADE_S) { for (const e of all) e.style.opacity = "0"; return false; }
+        const L = s.lines[a.i], age = t - a.t0;
+        if (age >= L.secs + FADE_S) { for (const e of L.layers) e.style.opacity = "0"; return false; }
         const filling = age < L.secs;
         const head = L.a + Math.min(age / L.secs, 1) * (L.b - L.a);
         const fade = (filling ? 1 : 1 - (age - L.secs) / FADE_S) * Math.min(age / 1.5, 1);   // eases in as it starts, fades out at the end
-        const set = (e, end, k) => { e.setAttribute("stroke-dasharray", `${Math.max(0, end - L.a).toFixed(2)} 300`); e.setAttribute("stroke-dashoffset", (-L.a).toFixed(2)); e.style.opacity = (fade * k * e.dataset.op).toFixed(3); };
-        for (const e of main) set(e, head, 1);
-        // a short soft lead-in ahead of the light, so the front fades in and doesn't end sharply
-        set(L.l1, Math.min(head + 2, L.b), filling ? 1 : 0); set(L.l2, Math.min(head + 4, L.b), filling ? 1 : 0); set(L.l3, Math.min(head + 6, L.b), filling ? 1 : 0);
+        const dash = `${Math.max(0, head - L.a).toFixed(2)} 300`, off = (-L.a).toFixed(2), op = (k) => (fade * k).toFixed(3);
+        for (const e of L.layers) { e.setAttribute("stroke-dasharray", dash); e.setAttribute("stroke-dashoffset", off); e.style.opacity = op(e.dataset.op); }
         return true;
       });
-      if (s.act.length === 0 || (s.act.length < MAX_ALIVE && t - s.last > GAP_S)) {   // the screen is never empty
+      // The next line starts when the newest one is about halfway across (somewhere between 40% and 60%, so it isn't predictable).
+      const newest = s.act[s.act.length - 1];
+      if (!newest || (s.act.length < MAX_ALIVE && t - newest.t0 >= s.lines[newest.i].secs * newest.frac)) {
         let i, n = 0;
         do { i = Math.floor(Math.random() * s.lines.length); n++; } while ((s.act.some((a) => a.i === i) || s.used.includes(i)) && n < 30);
         s.used.push(i); if (s.used.length > 5) s.used.shift();
-        s.act.push({ i, t0: t }); s.last = t;
+        s.act.push({ i, t0: t, frac: 0.4 + Math.random() * 0.2 }); s.last = t;
       }
     }
   }

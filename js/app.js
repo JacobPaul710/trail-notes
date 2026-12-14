@@ -37,6 +37,12 @@
   };
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   let toastTimer = null;
+  /** Soft placeholders: a few quiet, softly pulsing bars shaped like the rows that are about to appear. */
+  function softRows(n = 4) {
+    const w = el("div", "soft-rows"); w.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < n; i++) w.append(el("div", "soft-row"));
+    return w;
+  }
   // The loader (same wheel as Trail Engine): a pin riding a dotted trail around a little topo hill.
   // loader() = big, loader(true) = small.
   function loader(small) {
@@ -174,11 +180,25 @@
 
   // ---------- views ----------
 
+  let grow = null;   // where the card that was just tapped sits, so the next screen can grow out of it
   function show(view) {
     if (document.body.classList.contains("gated")) view = "plan";   // until they have an account, the sign-up screen is the only screen
+    const was = state.view;
     state.view = view;
     for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby", "poi", "bug", "faq"]) $(`view-${v}`).hidden = v !== view;
     window.scrollTo(0, 0);
+    let from = null;   // a tap on a card makes the next area or trail screen grow out of that card
+    if (grow && (view === "area" || view === "card")) { if (Date.now() - grow.at < 2500) from = grow.rect; grow = null; }
+    if (was !== view && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+      const box = $(`view-${view}`);
+      if (from && from.width > 0 && box.animate) {   // the tapped card grows into the screen
+        const r = box.getBoundingClientRect(), t = Math.max(0, from.top - r.top), l = Math.max(0, from.left - r.left), rt = Math.max(0, r.right - from.right), bt = Math.max(0, r.bottom - from.bottom);
+        box.animate([{ clipPath: `inset(${t}px ${rt}px ${bt}px ${l}px round 16px)`, opacity: 0.2 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
+      } else {   // the new screen eases in
+        box.classList.remove("view-in"); void box.offsetWidth; box.classList.add("view-in");
+        box.addEventListener("animationend", () => box.classList.remove("view-in"), { once: true });
+      }
+    }
   }
 
   const saveAreas = () => db.put("kv", state.areas, "areas");
@@ -529,6 +549,7 @@
   function hallMsg(text, btnText, onBtn) {
     const body = $("hall-body");
     body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", text));
+    if (text === "Loading…") body.append(softRows());
     if (btnText) { const b = el("button", "hall-btn", btnText); b.type = "button"; b.addEventListener("click", onBtn); const w = el("div", "hall-msg"); w.append(b); body.append(w); }
   }
 
@@ -694,6 +715,7 @@
     const box = $(planNames[view]);
     const p = el("p", "plan-msg", text);
     box.replaceChildren(p);
+    if (text === "Loading…") box.append(softRows());
     if (btnText) { const b = el("button", "btn-primary", btnText); b.type = "button"; b.addEventListener("click", onBtn); box.append(b); }
   };
   /** Gets the Firebase sign-in ready (quietly, from the Google sign-in you already have). Returns false if it showed a message instead. */
@@ -1535,7 +1557,7 @@
         main.append(el("span", check ? "check" : "", `${plural(a.trails.length, "trail", "trails")} · ${done} done${check ? ` · ${check} to check` : ""}`));
         return main;
       })(), pctRing(frac), (() => { const chev = icon("M9 5l7 7-7 7"); chev.classList.add("chev"); return chev; })());
-      b.addEventListener("click", () => openArea(a.id));
+      b.addEventListener("click", () => { grow = { rect: b.getBoundingClientRect(), at: Date.now() }; openArea(a.id); });
       return b;
     };
     const groups = S.group(shown);
@@ -1599,7 +1621,7 @@
       else sub = `${t.date ? t.date + " · " : ""}${p.answered ? `${p.answered} of ${p.total} answered` : "not started"}`;
       main.append(el("span", subClass, sub));
       b.append(el("span", "num-badge", `#${t.number}`), main, card.status === "abandoned" ? ring({ ...p, answered: 0, unclear: 1, total: 1, abandoned: true }) : ring(p));
-      b.addEventListener("click", () => openCard(t.number));
+      b.addEventListener("click", () => { grow = { rect: b.getBoundingClientRect(), at: Date.now() }; openCard(t.number); });
       list.append(b);
     }
     setBar("area-progress", a.trails.length ? finished / a.trails.length : 0);

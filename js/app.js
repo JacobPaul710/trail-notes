@@ -840,7 +840,7 @@
     const t = el("a", "", "Terms"); t.href = "terms.html"; t.target = "_blank"; t.rel = "noopener";
     const pv = el("a", "", "Privacy Policy"); pv.href = "privacy.html"; pv.target = "_blank"; pv.rel = "noopener";
     legal.append(t, " and ", pv, ".");
-    wrap.append(logo, el("h2", "tw-title", "Welcome to Trail Notes"), el("p", "tw-sub", "New or returning, one tap does it."), cont, rl, note, legal);
+    wrap.append(logo, el("h2", "tw-title", "Welcome to Trail Notes"), el("p", "tw-sub", "Scout smarter. Start here."), cont, rl, note, legal);
     document.body.append(wrap);
   }
   async function enforceAccount() {

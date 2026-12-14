@@ -861,7 +861,7 @@
     document.querySelectorAll(".auth-welcome").forEach((n) => n.remove());
     const wrap = el("div", "tour-welcome auth-welcome");
     wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "Welcome to Trail Notes");
-    const logo = el("img", "tw-logo"); logo.src = "icons/icon-192.png"; logo.alt = "";
+    const logo = el("img", "tw-logo"); logo.src = "img/logo-mark.svg"; logo.alt = "";
     const go = () => {
       if (!navigator.onLine) { note.textContent = "You need signal to continue. Try again when you're online."; return; }
       try { localStorage.setItem("tn-remember", remember.checked ? "1" : "0"); } catch (e) { /* ignore */ }

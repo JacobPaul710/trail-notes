@@ -85,20 +85,26 @@
     if (!raf) raf = requestAnimationFrame(tick);
   }
 
-  /** A glowing line that runs behind a button fades there (about 85% dimmer), so the button's text stays easy to read. The button itself is not touched. */
+  /** A glowing line that runs behind a button or a line of text fades there (about 80-85% dimmer), so the words stay easy to read. The button and text themselves are not touched. */
   function dimBehind(rec) {
     const box = rec.box; if (!box.isConnected || !rec.host) return;
     const b = box.getBoundingClientRect(), W = Math.round(b.width), H = Math.round(b.height); if (!W || !H) return;
-    let d = "";
-    for (const el of rec.host.querySelectorAll(".tw-start")) {
-      const r = el.getBoundingClientRect(); if (!r.width) continue;
-      const x = Math.max(0, r.left - b.left), y = Math.max(0, r.top - b.top), w = r.width, h = r.height, rad = Math.min(h / 2, 22);
-      d += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${rad}" fill="#000" fill-opacity=".15"/>`;
-      rec.holes = (rec.holes || ""); rec.holes += `M${x.toFixed(1)} ${(y + rad).toFixed(1)}a${rad} ${rad} 0 0 1 ${rad} ${-rad}h${(w - 2 * rad).toFixed(1)}a${rad} ${rad} 0 0 1 ${rad} ${rad}v${(h - 2 * rad).toFixed(1)}a${rad} ${rad} 0 0 1 ${-rad} ${rad}h${(2 * rad - w).toFixed(1)}a${rad} ${rad} 0 0 1 ${-rad} ${-rad}z`;
+    const items = [];
+    for (const el of rec.host.querySelectorAll(".tw-start")) items.push({ r: el.getBoundingClientRect(), pad: 0, op: 0.15 });
+    for (const el of rec.host.querySelectorAll(".tw-title, .tw-sub")) {   // just the words, not the whole row
+      const g = document.createRange(); g.selectNodeContents(el); items.push({ r: g.getBoundingClientRect(), pad: 12, op: 0.2 });
     }
-    const holes = rec.holes || ""; rec.holes = "";
+    for (const el of rec.host.querySelectorAll(".remember-row")) items.push({ r: el.getBoundingClientRect(), pad: 6, op: 0.2 });
+    let d = "";
+    for (const { r, pad, op } of items) {
+      if (!r.width || !r.height) continue;
+      const x = Math.max(0, r.left - b.left - pad), y = Math.max(0, r.top - b.top - pad), w = r.width + 2 * pad, h = r.height + 2 * pad, rad = Math.min(h / 2, 22);
+      const gr = Math.round(op * 255).toString(16).padStart(2, "0");
+      d += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${rad}" fill="#${gr}${gr}${gr}"/>`;
+    }
     if (!d) { box.style.removeProperty("mask-image"); box.style.removeProperty("-webkit-mask-image"); return; }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><path fill-rule="evenodd" fill="#000" d="M0 0H${W}V${H}H0Z${holes}"/>${d}</svg>`;
+    // white = the line shows; the dim patches are blurred at the edges so there is no hard cut
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs><filter id="f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/><g filter="url(#f)">${d}</g></mask></defs><rect width="${W}" height="${H}" fill="#000" mask="url(#m)"/></svg>`;
     const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
     for (const k of ["mask-image", "-webkit-mask-image"]) box.style.setProperty(k, url);
     for (const k of ["mask-size", "-webkit-mask-size"]) box.style.setProperty(k, "100% 100%");

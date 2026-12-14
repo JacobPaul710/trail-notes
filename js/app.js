@@ -693,7 +693,7 @@
     if (btnText) { const b = el("button", "btn-primary", btnText); b.type = "button"; b.addEventListener("click", onBtn); box.append(b); }
   };
   /** Gets the Firebase sign-in ready (quietly, from the Google sign-in you already have). Returns false if it showed a message instead. */
-  async function planReady(view, after) {
+  async function planReady(view, after, force) {
     const B = TN.board;
     if (!B.ready()) { planMsg(view, "This isn't set up yet."); return false; }
     if (!navigator.onLine) { planMsg(view, "This needs signal. Try again when you're online.", "Try again", () => openView(view)); return false; }
@@ -706,7 +706,7 @@
       return false;
     }
     if (!B.signedIn()) { try { await B.signIn(drive.accessToken()); } catch (e) { planMsg(view, e.message || "Couldn't sign in.", "Try again", () => openView(view)); return false; } }
-    try { if (!(await accountGate($(planNames[view]), after || (() => openView(view))))) return false; }
+    try { if (!(await accountGate($(planNames[view]), after || (() => openView(view)), undefined, force))) return false; }
     catch (e) { if (e.code === "AUTH") { B.signOut(); planMsg(view, "Your sign-in ran out. Tap to sign in again.", "Sign in with Google", () => drive.signIn(true)); return false; } throw e; }
     return true;
   }
@@ -786,9 +786,22 @@
     if (!s.canStart) { openBuy("You're out of trail credits. Pick a pack to keep going."); return false; }
     return true;
   }
+  /** Everyone must have an account to use the app at all (config ACCOUNTS_REQUIRED). Until they do, only the sign-up screen shows. Their trails on the phone are untouched. */
+  function unlockApp() { document.body.classList.remove("gated"); show("areas"); billingSync(); }
+  async function enforceAccount() {
+    if (!(TN.config || {}).ACCOUNTS_REQUIRED) return;
+    const a = TN.account.cached();
+    if (a && a.status === "active") {
+      // Known and active: carry on, and quietly re-check when online (a suspended account is locked out at the next open).
+      if (!navigator.onLine || !TN.board.ready() || !drive.tokenValid() || !drive.hasScope("openid")) return;
+      try { if (!TN.board.signedIn()) await TN.board.signIn(drive.accessToken()); if ((await TN.account.check()).state === "active") return; } catch (e) { return; }
+    }
+    document.body.classList.add("gated"); show("plan"); planMsg("plan", "Loading…");
+    if (await planReady("plan", unlockApp, true)) unlockApp();
+  }
   /** Everyone registers once (name + terms) before using the online parts. Fills `host` with the sign-up form or a message and returns false if they can't go on yet. */
-  async function accountGate(host, retry, style) {
-    if (isManager()) return true;
+  async function accountGate(host, retry, style, force) {
+    if (isManager() && !force) return true;
     const hall = style === "hall", btnCls = hall ? "hall-btn" : "btn-primary";
     const put = (...nodes) => host.replaceChildren(...nodes);
     const note = (t) => el("p", hall ? "hall-msg" : "plan-msg", t);
@@ -817,12 +830,13 @@
         if (bad) { msg.textContent = bad; go.disabled = false; return; }
         // A quiet heads-up to support that someone new registered (the relay emails it).
         try { TN.errlog.sendReport(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], "New account", `${first.value.trim()} ${last.value.trim()} registered (${drive.account() || "no email"})`, () => ({ screen: "sign-up" })); } catch (e) { /* ignore */ }
+        if (document.body.classList.contains("gated")) { unlockApp(); return; }
         retry();
       } catch (e) { msg.textContent = e.message || "Couldn't create your account."; go.disabled = false; }
     });
     const card = el("div", hall ? "" : "plan-card center"); card.append(lf, ll, agree, go, msg);
     const head = el(hall ? "div" : "h2", hall ? "hall-title" : "", hall ? "~ Hall of Scouts ~" : "Create your account");
-    put(head, el("p", hall ? "hall-msg" : "plan-sub", "Create your account to use the Hall, Plan a trip and Nearby scouts. You only do this once."), card);
+    put(head, el("p", hall ? "hall-msg" : "plan-sub", (document.body.classList.contains("gated") ? "Create your account to use Trail Notes. You only do this once, and it needs signal. Your trails on this phone are safe." : "Create your account to use the Hall, Plan a trip and Nearby scouts. You only do this once.")), card);
     return false;
   }
   const num = (v) => { const n = Number(String(v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };
@@ -892,8 +906,7 @@
     let done = false;
     const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
     later.addEventListener("click", () => finish(false)); join.addEventListener("click", () => finish(true));
-    row.append(later, join); body.append(row); openSheet("Join Nearby scouts?", body, { center: true, noFocus: true });
-    $("sheet-close").addEventListener("click", () => finish(false), { once: true });
+    row.append(later, join); body.append(row); openSheet("Join Nearby scouts?", body, { center: true, noFocus: true, noClose: true });   // no X: they pick Maybe later or Join
   });
   /** Stand-in picture shown (blurred) behind the Join pop-up. It is not the live map, so nothing real shows until they join. */
   const nearbyGhost = () => {
@@ -907,7 +920,7 @@
       show("nearby");
       const g = el("div", "plan-card"); const gm = el("div", "zmap-box ghost-box"); gm.append(nearbyGhost()); g.append(el("h3", "", "MAP"), gm);
       $("nearby-body").replaceChildren(el("h2", "", "Nearby scouts"), g);
-      if (!(await askJoinNearby())) { show("areas"); return; }
+      if (!(await askJoinNearby())) { show("areas"); setDrawer(true); return; }   // Maybe later: back to the menu
       try { localStorage.setItem("tn-nearby-joined", "1"); } catch (e) { /* ignore */ }
     }
     show("nearby"); planMsg("nearby", "Loading…");
@@ -3977,6 +3990,7 @@
     window.addEventListener("online", billingSync);
     paintCredits(); setTimeout(billingSync, 2500);
     TN.account.trackActive(document);
+    setTimeout(enforceAccount, 400);
     const appVer = () => ($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0];
     setTimeout(() => TN.account.touch(appVer(), true), 4000);
     document.addEventListener("visibilitychange", () => TN.account.touch(appVer()));   // it sends at most once every 5 minutes

@@ -869,8 +869,11 @@ html.drawer-open, html.drawer-open body { overflow: hidden; overscroll-behavior:
 .acct-row small { color: var(--muted); }
 .acct-row button { align-self: flex-start; margin-right: 8px; }
 
-.credits-chip { display: inline-flex; align-items: center; gap: 6px; margin: 4px 16px 8px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; align-self: flex-start; }
+.credits-chip { display: flex; width: fit-content; justify-content: center; align-items: center; gap: 6px; margin: 4px auto 8px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .credits-chip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .credits-chip.low { border-color: var(--amber); color: var(--amber); }
 .credits-chip.out { border-color: #d9534f; color: #d9534f; }
 .pack-btn { display: flex; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 16px; margin: 0 0 8px; border-radius: 12px; border: 1px solid var(--btn-line); background: var(--card); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; align-items: center; cursor: pointer; }
+body.gated .back-btn, body.gated .menu-btn { display: none !important; }
+.confirm-row > .btn-primary, .confirm-row > .btn-ghost { height: 48px; font-size: 16px; padding: 0 16px; }
+.confirm-row > .btn-primary { border: 1px solid transparent; box-sizing: border-box; } .confirm-row > .btn-ghost { box-sizing: border-box; }

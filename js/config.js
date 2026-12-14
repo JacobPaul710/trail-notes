@@ -8,6 +8,7 @@
   MANAGERS: ["trailnotes.admin@gmail.com", "trailnotes.ops@gmail.com"],   // accounts that get the Zone planner screen (the Firebase rules enforce it for real)
   SUPPORT_KEY: "",   // the relay's secret code (support-relay-v4.gs); leave empty until you set one there
   SUPPORT_URL: "https://script.google.com/macros/s/AKfycbxMRDwKhlGqGo_9KpD1XNHpjVzoH51o9RfqE_uqC4aL-wSt8VZcgO-5q9v50CTVJoGTkg/exec",   // the support relay (web app address from support-relay.gs); empty until it is deployed. Error logs go here after each sync.
+  ACCOUNTS_REQUIRED: true,   // everyone must create an account (name + terms) before using the app. Deploy firebase/firestore.rules FIRST or nobody can register.
   BILLING: {
     ON: false,          // switch to true once the Cloudflare Worker (worker/) and Stripe are set up
     WORKER_URL: "",     // the Worker's address, e.g. https://trail-notes-pay.<name>.workers.dev

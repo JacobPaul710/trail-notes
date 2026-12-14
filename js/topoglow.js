@@ -29,8 +29,14 @@
           const L = q.getTotalLength(), N = Math.max(20, Math.min(500, Math.ceil(L / 5)));
           let first = -1, last = -1;
           for (let i = 0; i <= N; i++) { const pt = q.getPointAtLength(L * i / N); if (pt.x >= 0 && pt.x <= vw && pt.y >= 0 && pt.y <= vh) { if (first < 0) first = i; last = i; } }
+          const q0 = q;
+          if (first < 0) { q.remove(); continue; }
+          // Only lines that run in from one edge of the screen and out through an edge: no closed circles, no lines that start or stop in the middle.
+          const e = 10, atEdge = (pt) => pt.x <= e || pt.x >= vw - e || pt.y <= e || pt.y >= vh - e;
+          const p0 = q0.getPointAtLength(0), p1 = q0.getPointAtLength(L);
+          if (Math.hypot(p0.x - p1.x, p0.y - p1.y) < 8 || /z\s*$/i.test(d.trim())) continue;   // a closed loop
+          if (!atEdge(q0.getPointAtLength(L * first / N)) || !atEdge(q0.getPointAtLength(L * last / N))) continue;
           q.remove();
-          if (first < 0) continue;
           const visPx = (last - first) / N * L * k;   // how much of this line is on the screen, in pixels
           if (visPx >= Math.max(innerWidth, innerHeight) * 0.5) lines.push({ d, a: first / N * 100, b: last / N * 100, secs: Math.max(8, Math.min(22, visPx / SPEED)) });
         }

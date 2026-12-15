@@ -3,20 +3,21 @@
 //   left = FREE + bought - counted.   Once left drops to -GRACE, new trails can't be started until a pack is bought.
 // "Counted" is the larger of two numbers: finished trails on this phone, and the server's add-only ledger (so wiping the phone can't reset it).
 // "Bought" comes from an allowance the server signs (ECDSA P-256). The phone checks the signature, so editing the number breaks it.
-// Billing stays OFF (config BILLING.ON) until the Cloudflare Worker and Stripe are set up. Admin has a demo preview.
+// Credits are always on. The chip counts from the first trail. Until the Cloudflare Worker and Stripe are set up (config BILLING.WORKER_URL + PUBLIC_KEY), nobody is ever blocked, because there would be no way to buy.
 (function (root) {
   const cfgAll = () => (root.TN && root.TN.config) || {};
   const cfg = () => cfgAll().BILLING || {};
-  const LKEY = "tn-credits", SENT = "tn-ledger-sent", DEMO = "tn-billing-demo", DEMO_BOUGHT = "tn-billing-demo-bought";
+  const LKEY = "tn-credits", SENT = "tn-ledger-sent";
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } } };
   const readJson = (k, d) => { try { return JSON.parse(ls.get(k) || "null") || d; } catch (e) { return d; } };
 
   const FREE = () => (Number.isFinite(cfg().FREE) ? cfg().FREE : 10);
   const GRACE = () => (Number.isFinite(cfg().GRACE) ? cfg().GRACE : 3);
   const packs = () => cfg().PACKS || [];
-  const demo = () => ls.get(DEMO) === "1";
-  /** Billing is live when switched on in config, or previewing in demo mode. */
-  const on = () => !!cfg().ON || demo();
+  /** Credits are a permanent feature. */
+  const on = () => true;
+  /** True once the Worker and its signing key are set up, so a scout can really buy and the signed allowance can be checked. Until then nobody is blocked. */
+  const payReady = () => !!(cfg().WORKER_URL && cfg().PUBLIC_KEY);
 
   /** Does this finished card use a credit? Only trails marked Completed count (a "not completed" over 0.55 miles is logged as Completed already). Demo trails never count. */
   const counts = (c) => !!c && c.status === "done" && !String(c.area || "").startsWith("demo") && !c.demo;
@@ -32,7 +33,7 @@
     const left = f + (bought || 0) - counted;
     return { free: f, bought: bought || 0, counted, left, grace: g, canStart: left > -g, inGrace: left <= 0 && left > -g, low: left <= 2 };
   }
-  const state = (cards) => summarize({ cards, bought: demo() ? Number(ls.get(DEMO_BOUGHT) || 0) : mem.bought, serverCounted: mem.serverCounted });
+  const state = (cards) => summarize({ cards, bought: mem.bought, serverCounted: mem.serverCounted });
 
   /** The words on the chip. */
   function chipText(s) {
@@ -68,7 +69,7 @@
   /** Ask the server for a fresh signed allowance (needs signal, an account and the Worker). Quiet on failure. */
   async function refresh(idToken, uid) {
     const url = cfg().WORKER_URL;
-    if (!cfg().ON || !url || !idToken || !navigator.onLine) return false;
+    if (!url || !idToken || !navigator.onLine) return false;
     try {
       const res = await fetch(`${url}/allowance`, { headers: { Authorization: `Bearer ${idToken}` } });
       if (!res.ok) return false;
@@ -106,13 +107,9 @@
     return j.url;
   }
 
-  /** Demo only: pretend to buy a pack so the chip and buy screen can be previewed. */
-  function demoBuy(trails) { ls.set(DEMO_BOUGHT, String(Number(ls.get(DEMO_BOUGHT) || 0) + trails)); }
-  function setDemo(v) { ls.set(DEMO, v ? "1" : "0"); if (!v) ls.set(DEMO_BOUGHT, "0"); }
-
   /** Add finished trails to the server's add-only ledger. `api` is the Firebase helper, `uid` this scout. Trails that are already there are skipped. */
   async function flushLedger(cards, api, uid) {
-    if (!cfg().ON || !uid || !navigator.onLine) return 0;
+    if (!uid || !navigator.onLine) return 0;
     const sent = new Set(readJson(SENT, []));
     let n = 0;
     for (const c of (cards || []).filter(counts)) {
@@ -128,5 +125,5 @@
     return n;
   }
 
-  (root.TN = root.TN || {}).billing = { on, demo, setDemo, demoBuy, counts, ledgerKey, localCount, summarize, orderSummary, shortBy, dollars, minCents, state, chipText, verify, init, refresh, checkout, flushLedger, packs, FREE, GRACE };
+  (root.TN = root.TN || {}).billing = { on, payReady, counts, ledgerKey, localCount, summarize, orderSummary, shortBy, dollars, minCents, state, chipText, verify, init, refresh, checkout, flushLedger, packs, FREE, GRACE };
 })(self);

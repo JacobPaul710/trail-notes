@@ -768,7 +768,7 @@
     toast("Something went wrong. Try that again.", true);
   });
 
-  // ---- Trail credits (see js/billing.js). Off until BILLING.ON is set; Admin has a demo preview. ----
+  // ---- Trail credits (see js/billing.js). Always on; nobody is blocked until payments (Worker + Stripe) are set up. ----
   async function creditsState() { return TN.billing.state(await db.all("areacards")); }
   let billingInit = false;
   async function paintCredits() {
@@ -782,7 +782,7 @@
   /** Quiet catch-up when there's signal: check the account, fetch the signed allowance, send finished trails to the ledger. */
   async function billingSync() {
     try {
-      if (!TN.billing.on() || TN.billing.demo() || !navigator.onLine || !TN.board.ready()) return;
+      if (!navigator.onLine || !TN.board.ready()) return;
       if (!TN.board.signedIn()) { if (!drive.tokenValid() || !drive.hasScope("openid")) return; await TN.board.signIn(drive.accessToken()); }
       const uid = TN.board.uid();
       await TN.billing.init(uid);
@@ -837,7 +837,6 @@
       if (!o.trails) { tSub.textContent = "Add at least one pack first."; return; }
       const short = TN.billing.shortBy(o);
       if (short) { tSub.textContent = `Minimum order is ${TN.billing.dollars(TN.billing.minCents())}. Add ${TN.billing.dollars(short)} more to check out.`; return; }
-      if (TN.billing.demo()) { TN.billing.demoBuy(o.trails); closeSheet(); paintCredits(); notice("Demo only", `Added ${o.trails} trail credits. No real payment was made.`); return; }
       buy.disabled = true;
       try {
         if (!navigator.onLine) throw new Error("Checkout needs signal. Try again when you're online.");
@@ -850,9 +849,8 @@
   }
   /** Before a brand-new trail is opened: needs an account, an active one, and credits. Returns true if they can go on. */
   async function creditsGate() {
-    if (!TN.billing.on()) return true;
     const s = await creditsState();
-    if (!TN.billing.demo()) {
+    {
       const a = TN.account.cached();
       if (!a || a.status === "none" || !a.status) {
         notice("Create your account", "Create your account first to start trails. It takes a minute and needs signal once.", (() => { const b = el("button", "btn-ghost slim", "Create account"); b.type = "button"; b.addEventListener("click", () => { closeSheet(); startRegistration(); }); return b; })());
@@ -860,7 +858,7 @@
       }
       if (a.status !== "active") { notice("Account unavailable", TN.account.blockedText(a.status)); return false; }
     }
-    if (!s.canStart) { openBuy("You're out of trail credits. Pick a pack to keep going."); return false; }
+    if (!s.canStart && TN.billing.payReady()) { openBuy("You're out of trail credits. Pick a pack to keep going."); return false; }
     return true;
   }
   /** Everyone must have an account to use the app at all (config ACCOUNTS_REQUIRED). Until they do, only the sign-up screen shows. Their trails on the phone are untouched. */
@@ -3723,7 +3721,7 @@
     const nameLab = el("label", "small-label", "Name");
     const name = el("input"); name.type = "text"; name.id = "otp-name"; name.autocomplete = "off"; nameLab.htmlFor = "otp-name";
     const descLab = el("label", "small-label", "Brief description");
-    const desc = el("textarea"); desc.rows = 4; desc.id = "otp-desc"; descLab.htmlFor = "otp-desc";
+    const desc = el("textarea"); desc.rows = 3; desc.id = "otp-desc"; descLab.htmlFor = "otp-desc";
     const coLab = el("label", "small-label", "Coordinates (optional)");
     const co = el("input"); co.type = "text"; co.id = "otp-coords"; co.autocomplete = "off"; co.placeholder = "e.g. 44.0582, -121.3153"; co.inputMode = "text"; coLab.htmlFor = "otp-coords";
     const here = el("button", "btn-ghost slim", "Use my current location"); here.type = "button";
@@ -4365,8 +4363,7 @@
             await renderSync(); await enforceAccount();   // back to Welcome
           }, true);
         }),
-        mk("Restart tutorial", async () => { show("areas"); setTimeout(() => { if (!TN.tour.running()) runTour(); }, 300); }),
-        mk(TN.billing.demo() ? "Stop credits preview" : "Preview trail credits", async () => { TN.billing.setDemo(!TN.billing.demo()); await paintCredits(); toast(TN.billing.demo() ? "Preview on. Open the menu to see the credits chip." : "Preview off."); })
+        mk("Restart tutorial", async () => { show("areas"); setTimeout(() => { if (!TN.tour.running()) runTour(); }, 300); })
       );
       openSheet("Admin", body, { center: true });
     });

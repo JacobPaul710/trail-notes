@@ -642,8 +642,8 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 /* Fields are 16px or bigger so the iPhone never zooms in when one is tapped */
 select, input[type="number"], input[type="date"], input[type="search"], input[type="email"], input[type="tel"] { font-size: 16px; }
 
-#view-poi input[type="text"], #view-poi textarea, #view-poi select { width: 100%; font-size: 16px; border-radius: 12px; border: 1px solid var(--line); padding: 12px; background: var(--card); color: inherit; font-family: inherit; }
-#view-poi .plan-box { display: flex; flex-direction: column; gap: 10px; }
+#view-poi input[type="text"], #view-poi textarea, #view-poi select { width: 100%; font-size: 16px; border-radius: 12px; border: 1px solid var(--line); padding: 10px 12px; background: var(--card); color: inherit; font-family: inherit; }
+#view-poi .plan-box { display: flex; flex-direction: column; gap: 6px; }
 
 :root { --menu-c: #4f8a62; }
 :root[data-theme="mono"] { --menu-c: #ffffff; }
@@ -690,7 +690,10 @@ select.vehicle-warn { border: 2px solid var(--zone-c); background: color-mix(in 
 .hall-rank-of { font-size: 11px; opacity: .85; text-align: right; }
 
 #view-poi input[type="text"] { width: 100%; }
-#view-poi .confirm-row { margin-top: 14px; }
+#view-poi .page { padding-top: 10px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }   /* tighter, so the whole form fits a phone screen without scrolling */
+#view-poi .small-label { margin-top: 6px; }
+#view-poi textarea { min-height: 76px; }
+#view-poi .confirm-row { margin-top: 8px; }
 #view-poi .confirm-row .btn-primary, #view-poi .confirm-row .btn-ghost { flex: 1; }
 #view-poi .confirm-row .btn-primary, #view-poi .confirm-row .btn-ghost { min-height: 52px; }
 

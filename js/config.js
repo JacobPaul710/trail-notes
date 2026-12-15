@@ -10,8 +10,7 @@
   SUPPORT_URL: "https://script.google.com/macros/s/AKfycbxMRDwKhlGqGo_9KpD1XNHpjVzoH51o9RfqE_uqC4aL-wSt8VZcgO-5q9v50CTVJoGTkg/exec",   // the support relay (web app address from support-relay.gs); empty until it is deployed. Error logs go here after each sync.
   ACCOUNTS_REQUIRED: true,   // everyone must create an account (name + terms) before using the app. Deploy firebase/firestore.rules FIRST or nobody can register.
   BILLING: {
-    ON: false,          // switch to true once the Cloudflare Worker (worker/) and Stripe are set up
-    WORKER_URL: "",     // the Worker's address, e.g. https://trail-notes-pay.<name>.workers.dev
+    WORKER_URL: "",     // set this and PUBLIC_KEY once the Cloudflare Worker (worker/) and Stripe are set up; until then nobody is blocked. The Worker's address, e.g. https://trail-notes-pay.<name>.workers.dev
     PUBLIC_KEY: null,   // the Worker's public signing key (JWK), printed by worker/README.md step 4
     FREE: 10,           // trails that cost nothing
     MIN_CENTS: 1000,    // smallest order: $10 (5 trails), so card fees stay small. The Worker enforces it too

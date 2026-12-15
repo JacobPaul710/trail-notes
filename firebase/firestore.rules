@@ -30,7 +30,8 @@ service cloud.firestore {
       allow update: if isManager()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt'])
         && request.resource.data.status in ['active', 'suspended', 'removed'];
-      allow delete: if false;
+      // You can delete your own account only while it is active (so a suspended or removed account can't clear itself and sign up again).
+      allow delete: if signedIn() && request.auth.uid == uid && resource.data.status == 'active';
     }
     // Finished trails that count toward credits: add-only, so the count can't be lowered from the app.
     match /ledger/{uid}/trails/{key} {

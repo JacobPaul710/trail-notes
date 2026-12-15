@@ -4144,6 +4144,22 @@
       body.append(
         mk("Seed data", async () => { toast(await TN.seed.seed(db, state)); await renderAreas(); }),
         mk("Delete seed data", async () => { if (!confirm("Delete the seed data?")) return; await TN.seed.remove(db, state); await renderAreas(); toast("Seed data deleted."); }),
+        mk("Delete this account", async () => {
+          if (!(await askYesNo("Delete this account?", "This removes your Trail Notes account, the locations, trails and recordings on this phone, and the Trail Notes copy in your Google Drive, so you start over from nothing.", true))) return;
+          try {
+            if (drive.tokenValid()) await drive.clearDevices();   // Drive first: while it is still there, the next sign-in would bring everything back
+            else throw new Error("Sign in with Google first (Sync card), then try again.");
+            await TN.account.removeMine();
+          } catch (e) { notice("Couldn't delete", e.message || "Try again.", undefined, undefined, true); return; }
+          for (const c of await db.all("areacards")) await db.del("areacards", c.key);
+          for (const r of await db.all("recordings")) await db.del("recordings", r.id);
+          state.areas = []; state.sheetLink = ""; state.sheetAreas = []; state.sheetCounts = {}; state.sheetCheckedAt = 0;
+          await db.put("kv", [], "areas");
+          for (const k of ["sheetLink", "sheetAreas", "sheetCounts", "sheetCheckedAt", "lastSync"]) await db.del("kv", k).catch(() => {});
+          await db.put("kv", 1, "sheetCleared");
+          drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ }
+          await renderSync(); await enforceAccount();   // back to Welcome
+        }),
         mk("Restart tutorial", async () => { show("areas"); setTimeout(() => { if (!TN.tour.running()) runTour(); }, 300); }),
         mk(TN.billing.demo() ? "Stop credits preview" : "Preview trail credits", async () => { TN.billing.setDemo(!TN.billing.demo()); await paintCredits(); toast(TN.billing.demo() ? "Preview on. Open the menu to see the credits chip." : "Preview off."); })
       );

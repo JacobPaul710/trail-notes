@@ -29,6 +29,15 @@
     return { state, account: a };
   }
 
+  /** Delete your own account record (Admin > Delete this account, for starting over). Only an ACTIVE account can, so a suspended or removed one can't clear itself and sign up again. */
+  async function removeMine() {
+    if (!B().signedIn()) throw new Error("Sign in with Google first.");
+    const res = await B().api(`accounts/${B().uid()}`, { method: "DELETE" });
+    if (res.status === 403) throw new Error("The database rules don't allow deleting yet. Publish the updated rules first.");
+    if (!res.ok && res.status !== 404) throw new Error("Couldn't delete the account. Try again.");
+    forget();
+  }
+
   const nameProblem = (n) => (String(n || "").trim().length >= 1 && String(n).trim().length <= 40 ? "" : "Enter your first and last name.");
 
   /** Create the account. Returns "" on success, or the reason. */
@@ -111,5 +120,5 @@
   const blockedText = (state) => state === "removed" ? "This account has been removed. Contact support if you think this is a mistake."
     : "This account is suspended. Contact support if you think this is a mistake.";
 
-  (root.TN = root.TN || {}).account = { TERMS_VERSION, cached, check, register, list, setStatus, nameProblem, blockedText, forget, trackActive, touch, activityText };
+  (root.TN = root.TN || {}).account = { TERMS_VERSION, cached, check, register, removeMine, list, setStatus, nameProblem, blockedText, forget, trackActive, touch, activityText };
 })(self);

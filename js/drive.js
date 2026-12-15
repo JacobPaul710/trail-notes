@@ -327,6 +327,12 @@
     if (!res.ok) throw new Error("Couldn't read the other device's copy.");
     return res.json();   // a damaged file throws a plain error here, and the caller skips just that file
   }
+  /** Start over: move every file in the "Devices" folder (locations and trails) to the Drive trash. */
+  async function clearDevices() {
+    const files = await listDevices();
+    for (const f of files) await call(`${API}/${f.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) });
+    return files.length;
+  }
   async function writeDevice(name, json) { await putFile(await devicesFolder(), name, json); }
 
   /** files = [{ name, json, done? }]. Calls onEach(index) after each one lands. */
@@ -338,5 +344,5 @@
     }
   }
 
-  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, tokenLeft, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, uploadPoiFiles, explain, listDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
+  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, tokenLeft, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, uploadPoiFiles, explain, listDevices, clearDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
 })(self);

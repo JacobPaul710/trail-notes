@@ -417,8 +417,7 @@
       if (!drive.linked()) g.textContent = "Not signed in.";
       else if (drive.account()) { g.append(Object.assign(document.createElement("span"), { className: "acct-lead", textContent: "Signed in as" }), Object.assign(document.createElement("strong"), { className: "acct", textContent: (drive.account() || "").replace(/^./, (c) => c.toUpperCase()) })); }
       else g.textContent = "Signed in.";
-      const acct = TN.account.cached();
-      $("drawer-signout").hidden = !drive.linked() && !(acct && acct.status === "active");   // also there when only the app account is signed in, so you can always get back to Welcome
+      $("drawer-signout").hidden = !drive.linked();
     }
   }
 
@@ -925,7 +924,8 @@
     try {
       if (!localStorage.getItem("tn-accounts-v1")) { localStorage.setItem("tn-accounts-v1", "1"); drive.signOut(); TN.board.signOut(); TN.account.forget(); }
     } catch (e) { /* if storage is blocked, skip the reset */ }
-    const a = TN.account.cached();
+    let a = TN.account.cached();
+    if (a && a.status === "active" && !drive.linked()) { TN.account.forget(); a = null; }   // the app account IS the Google sign-in: no Google, no account on this phone, so back to Welcome
     if (a && a.status === "active") {
       // Known and active: carry on, and quietly re-check when online (a suspended account is locked out at the next open).
       if (!navigator.onLine || !TN.board.ready() || !drive.tokenValid() || !drive.hasScope("openid")) return;

@@ -1028,6 +1028,7 @@
     const [lf, first] = field("First name", "text", ""); first.autocomplete = "given-name";
     const [ll, last] = field("Last name", "text", ""); last.autocomplete = "family-name";
     const [lp, phone] = field("Phone number", "tel", "", "(555) 555-5555"); phone.autocomplete = "tel"; phone.inputMode = "tel";
+    phone.addEventListener("input", () => { const d = phone.value.replace(/\D/g, "").slice(0, 10); phone.value = d.length > 6 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d.length > 3 ? `(${d.slice(0, 3)}) ${d.slice(3)}` : d; });   // only 10 digits can be typed
     const agree = el("label", "agree-row"); const cb = el("input"); cb.type = "checkbox";
     const links = el("span"); links.append("I agree to the ");
     const t = el("a", "", "Terms of Service"); t.href = "terms.html"; t.target = "_blank"; t.rel = "noopener";
@@ -1036,7 +1037,7 @@
     const msg = el("p", hall ? "hall-msg" : "plan-sub"), go = el("button", btnCls, "Create account"); go.type = "button";
     go.addEventListener("click", async () => {
       msg.textContent = "";
-      if (TN.account.nameProblem(first.value) || TN.account.nameProblem(last.value)) { msg.textContent = "Enter your first and last name."; return; }
+      if (TN.account.nameProblem(first.value) || TN.account.nameProblem(last.value)) { msg.textContent = TN.account.nameProblem(first.value) || TN.account.nameProblem(last.value); return; }
       if (TN.account.phoneProblem(phone.value)) { msg.textContent = TN.account.phoneProblem(phone.value); return; }
       if (!cb.checked) { msg.textContent = "Agree to the Terms and Privacy Policy to continue."; return; }
       go.disabled = true;
@@ -1066,9 +1067,20 @@
   };
 
   const NO_LOCATION = "Location unavailable. Allow location access in your phone's settings, then try again.";
-  const getPos = () => new Promise((res, rej) => {
-    const fail = (e) => { TN.errlog.add("location", e); rej(Object.assign(new Error(NO_LOCATION), { geo: (e && e.code) || 0 })); };
-    navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => res(p.coords), fail, { timeout: 10000, maximumAge: 60000 }) : fail(new Error("No location on this device."));
+  /** Where this device is now. { old: true } lets the Nearby map fall back to the last spot found in the past 12 hours when a fresh lookup fails (never for anything that records a position). */
+  const getPos = (opt) => new Promise((res, rej) => {
+    const old = !!(opt && opt.old);
+    const keep = (c) => { try { localStorage.setItem("tn-lastpos", JSON.stringify({ latitude: c.latitude, longitude: c.longitude, at: Date.now() })); } catch (e) { /* ignore */ } };
+    const last = () => { try { const l = JSON.parse(localStorage.getItem("tn-lastpos") || "null"); return l && Date.now() - l.at < 12 * 3600 * 1000 ? { latitude: l.latitude, longitude: l.longitude } : null; } catch (e) { return null; } };
+    const fail = (e) => {
+      TN.errlog.add("location", e);
+      const l = old && (!e || e.code !== 1) ? last() : null;   // blocked on purpose (1) is never papered over
+      if (l) res(l); else rej(Object.assign(new Error(NO_LOCATION), { geo: (e && e.code) || 0 }));
+    };
+    if (!navigator.geolocation) return fail(new Error("No location on this device."));
+    const ok = (p) => { keep(p.coords); res(p.coords); };
+    // One quiet second try: a computer finding its place from Wi-Fi often misses the first time.
+    navigator.geolocation.getCurrentPosition(ok, (e) => { if (e && e.code === 1) return fail(e); navigator.geolocation.getCurrentPosition(ok, fail, { timeout: 15000, maximumAge: 600000 }); }, { timeout: 8000, maximumAge: 600000 });
   });
   /** If this scout turned on "share my last-seen location", store where they are now. Quiet if anything isn't ready. */
   async function shareLocationNow() {
@@ -1132,7 +1144,13 @@
   const nearbyGhost = () => {
     const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 320 220"); svg.setAttribute("class", "nearby-ghost"); svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML = '<rect width="320" height="220" fill="#2b3a2f"/><path d="M0 60 C60 30 120 90 180 55 S280 30 320 60" stroke="#4d6a55" stroke-width="3" fill="none"/><path d="M0 130 C70 100 130 160 200 120 S290 110 320 140" stroke="#4d6a55" stroke-width="3" fill="none"/><path d="M40 0 L90 220" stroke="#6b5b3a" stroke-width="4"/><path d="M0 180 L320 90" stroke="#6b5b3a" stroke-width="3"/><circle cx="110" cy="80" r="7" fill="#d4af37"/><circle cx="200" cy="140" r="7" fill="#9fb0a4"/><circle cx="250" cy="70" r="7" fill="#9fb0a4"/><circle cx="70" cy="150" r="7" fill="#d4af37"/>';
+    // A made-up map (it sits blurred behind the pop-up): land, a river, parks, streets at odd angles, and scouts scattered unevenly.
+    svg.innerHTML = '<rect width="320" height="220" fill="#27312a"/>'
+      + '<path d="M-10 150 C40 130 70 170 120 150 S200 105 250 125 S310 110 340 95 L340 125 C300 140 270 150 235 150 S160 185 110 182 S30 168 -10 182Z" fill="#2c4a5a"/>'
+      + '<path d="M205 -5 L268 48 L246 78 L190 40Z" fill="#2f4a33"/><path d="M20 20 L82 12 L96 52 L40 70Z" fill="#2f4a33"/><path d="M230 170 L300 160 L312 215 L238 222Z" fill="#2f4a33"/>'
+      + '<g stroke="#46544a" stroke-width="1.2" fill="none"><path d="M0 40 L320 70"/><path d="M0 88 L320 112"/><path d="M0 196 L320 176"/><path d="M60 0 L82 220"/><path d="M118 0 L150 220"/><path d="M178 0 L212 220"/><path d="M236 0 L282 220"/><path d="M0 120 L100 100"/><path d="M150 60 L320 30"/></g>'
+      + '<g stroke="#8a7a52" fill="none" stroke-linecap="round"><path d="M-5 70 C70 60 120 95 190 82 S290 50 325 58" stroke-width="3.2"/><path d="M96 -5 C104 60 92 120 118 225" stroke-width="2.4"/><path d="M-5 206 C90 190 170 200 325 140" stroke-width="2.6"/></g>'
+      + '<circle cx="133" cy="63" r="5.5" fill="#d4af37"/><circle cx="191" cy="99" r="5" fill="#9fb0a4"/><circle cx="262" cy="52" r="6" fill="#9fb0a4"/><circle cx="57" cy="108" r="5" fill="#d4af37"/><circle cx="284" cy="132" r="4.5" fill="#9fb0a4"/><circle cx="214" cy="171" r="5.5" fill="#d4af37"/><circle cx="31" cy="184" r="4.5" fill="#9fb0a4"/>';
     return svg;
   };
   /** Leaving Nearby scouts with a choice that isn't saved: ask first. */
@@ -1156,7 +1174,7 @@
     if (!(await planReady("nearby"))) return;
     try {
       const N = TN.nearby, box = $("nearby-body");
-      const [{ listing, contact: myContact }, all, got] = await Promise.all([N.getMine(), TN.zones.listAll("nearby"), getPos().catch(() => null)]);   // location is looked up at the same time, so the screen doesn't wait for it
+      const [{ listing, contact: myContact }, all, got] = await Promise.all([N.getMine(), TN.zones.listAll("nearby"), getPos({ old: true }).catch(() => null)]);   // location is looked up at the same time, so the screen doesn't wait for it
       let pos = got;
       if (listing && pos) N.moveMe(listing, pos).catch(() => {});
       const saved = listing && listing.visibility;          // what's on the map right now
@@ -1214,7 +1232,7 @@
         if (vis === "offline" && !status) { stRow.classList.add("need"); star.hidden = false; msg.textContent = "Choose a status to go offline."; lr.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
         save.disabled = true;
         try {
-          if (vis !== "offline" && !pos) { try { pos = await getPos(); } catch (e) { /* ignore */ } }
+          if (vis !== "offline" && !pos) { try { pos = await getPos({ old: true }); } catch (e) { /* ignore */ } }
           await N.save({ name: myName, contact: contactNow(), visibility: vis, pos: vis === "offline" ? null : pos, reason: status });
           try { localStorage.setItem("tn-offline", vis === "offline" ? "1" : "0"); } catch (e) { /* ignore */ }
           await TN.zones.setOffline(vis === "offline" ? status : "");

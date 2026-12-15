@@ -61,21 +61,19 @@
     forget();
   }
 
-  const nameProblem = (n) => (String(n || "").trim().length >= 1 && String(n).trim().length <= 40 ? "" : "Enter your first and last name.");
+  const letters = (n) => (String(n || "").match(/\p{L}/gu) || []).length;
+  const nameProblem = (n) => (letters(n) >= 3 && String(n).trim().length <= 40 ? "" : "First and last name each need at least 3 letters.");
 
   /** Phone as digits with a leading +. A 10-digit US number gets +1. Returns "" when it isn't a usable number. */
   function normalizePhone(v) {
-    const raw = String(v || "").trim(), d = raw.replace(/\D/g, "");
-    if (raw.startsWith("+")) return d.length >= 8 && d.length <= 15 ? "+" + d : "";
-    if (d.length === 10) return "+1" + d;
-    if (d.length === 11 && d[0] === "1") return "+" + d;
-    return "";
+    const d = String(v || "").replace(/\D/g, "");
+    return d.length === 10 ? "+1" + d : "";   // exactly 10 digits, area code included
   }
-  const phoneProblem = (v) => (normalizePhone(v) ? "" : "Enter a phone number we can reach you at.");
+  const phoneProblem = (v) => (normalizePhone(v) ? "" : "Enter a 10-digit phone number with the area code.");
 
   /** Create the account. Returns "" on success, or the reason. */
   async function register({ first, last, email, phone }) {
-    if (nameProblem(first) || nameProblem(last)) return "Enter your first and last name.";
+    if (nameProblem(first) || nameProblem(last)) return nameProblem(first) || nameProblem(last);
     if (phoneProblem(phone)) return phoneProblem(phone);
     const now = Date.now();
     const fields = B().toFields({ first: first.trim(), last: last.trim(), email: String(email || "").toLowerCase(), phone: normalizePhone(phone), status: "active", termsAt: now, termsVersion: TERMS_VERSION, createdAt: now });

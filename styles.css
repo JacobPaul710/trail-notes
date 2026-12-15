@@ -964,3 +964,8 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 @media (min-width: 1000px) { .auth-welcome > *:not(.topo-glow) { zoom: 1.1; } }
 @media (min-width: 1600px) { .auth-welcome > *:not(.topo-glow) { zoom: 1.2; } }
 @media (min-width: 2200px) { .auth-welcome > *:not(.topo-glow) { zoom: 1.35; } }
+
+/* Hold on Home: the topo lines fill the screen (same look as holding on Welcome) */
+.auth-welcome.saver { opacity: 0; transition: opacity .35s ease; z-index: 320; }
+.auth-welcome.saver.in { opacity: 1; }
+#view-areas .page { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

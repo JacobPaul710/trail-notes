@@ -74,14 +74,17 @@ service cloud.firestore {
       allow read: if member() || isManager();
       allow create, update: if member() && request.auth.uid == uid
         && get(/databases/$(database)/documents/usernames/$(request.resource.data.username.lower())).data.uid == uid;
-      allow delete: if false;
+      // Deleting your own account (Admin > Delete this account) removes your Hall entry too.
+      allow delete: if member() && request.auth.uid == uid;
     }
     // A username can be claimed once, by whoever asks first, and never taken over.
     match /usernames/{name} {
       allow read: if member();
       allow create: if member() && request.resource.data.uid == request.auth.uid
         && name == name.lower() && name.matches('[a-z0-9_]{3,16}');
-      allow update, delete: if false;
+      allow update: if false;
+      // You can release your own name when you delete your account.
+      allow delete: if member() && resource.data.uid == request.auth.uid;
     }
   }
 }

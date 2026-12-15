@@ -32,6 +32,12 @@
   /** Delete your own account record (Admin > Delete this account, for starting over). Only an ACTIVE account can, so a suspended or removed one can't clear itself and sign up again. */
   async function removeMine() {
     if (!B().signedIn()) throw new Error("Sign in with Google first.");
+    // The Hall name, the Hall entry and the Nearby entry go with the account, so starting over really starts from nothing. (They need the account to still exist, so they go first.)
+    const uid = B().uid();
+    const gone = async (path) => { const r = await B().api(path, { method: "DELETE" }); if (r.status === 403) throw new Error("The database rules don't allow deleting yet. Publish the updated rules first."); };
+    const mine = await B().me().catch(() => null);
+    if (mine && mine.username) await gone(`usernames/${String(mine.username).toLowerCase()}`);
+    await gone(`scouts/${uid}`); await gone(`nearbyContact/${uid}`); await gone(`nearby/${uid}`);
     const res = await B().api(`accounts/${B().uid()}`, { method: "DELETE" });
     if (res.status === 403) throw new Error("The database rules don't allow deleting yet. Publish the updated rules first.");
     if (!res.ok && res.status !== 404) throw new Error("Couldn't delete the account. Try again.");

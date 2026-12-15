@@ -914,6 +914,39 @@
     document.body.append(wrap);
     if (TN.topoglow) TN.topoglow.attach(wrap, true);
   }
+  /** Hold a finger (or the mouse) on an empty part of Home for half a second: everything fades to the topo lines, glowing. Tap to come back. */
+  function wireHomeSaver() {
+    const view = $("view-areas"), HOLD_MS = 500;
+    if (!view) return;
+    let holdT = 0, sx = 0, sy = 0;
+    const reduced = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
+    const show = () => {
+      if (document.querySelector(".auth-welcome.saver")) return;
+      const wrap = el("div", "tour-welcome auth-welcome clear saver");
+      wrap.setAttribute("aria-hidden", "true");
+      document.body.append(wrap);
+      if (TN.topoglow) TN.topoglow.attach(wrap, true);
+      requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add("in")));
+      let ready = false;
+      const arm = () => setTimeout(() => { ready = true; }, 350);   // the lift of the press that opened it is not a tap
+      window.addEventListener("pointerup", arm, { once: true, capture: true });
+      wrap.addEventListener("click", () => {
+        if (!ready) return;
+        wrap.classList.remove("in");
+        setTimeout(() => wrap.remove(), 380);
+      });
+    };
+    const cancel = () => clearTimeout(holdT);
+    view.addEventListener("pointerdown", (e) => {
+      if (state.view !== "areas" || document.body.classList.contains("gated") || reduced()) return;
+      if (e.target !== view && !(e.target.classList && e.target.classList.contains("page"))) return;   // empty space only, never a button or card
+      if (!$("sheet-wrap").hidden || (TN.tour && TN.tour.running())) return;
+      sx = e.clientX; sy = e.clientY; clearTimeout(holdT);
+      holdT = setTimeout(show, HOLD_MS);
+    });
+    view.addEventListener("pointerup", cancel); view.addEventListener("pointercancel", cancel);
+    view.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - sx) > 12 || Math.abs(e.clientY - sy) > 12) cancel(); });
+  }
   async function enforceAccount() {
     if (!(TN.config || {}).ACCOUNTS_REQUIRED) return;
     // One time, when accounts arrive: sign everyone out so they come back through the sign-up. Trails on the phone are not touched.
@@ -1014,8 +1047,7 @@
     try {
       const box = $("plan-body");
       const acct = TN.account.cached() || {};
-      const [lf, first] = field("First name", "text", acct.first || ""); first.autocomplete = "given-name";
-      const [ll, last] = field("Last name", "text", acct.last || ""); last.autocomplete = "family-name";
+      const who = { first: acct.first || "", last: acct.last || "" };   // the name comes from the account they registered with: it is not asked again, but still goes to the manager
       const [lz, zip] = field("Starting location (ZIP code)", "text", ""); zip.maxLength = 5; zip.inputMode = "numeric";
       const [ld, dy] = field("Total number of days available", "number", "");
       const [lh, hr] = field("Number of travel hours available to reach destination (hours one way)", "number", "");
@@ -1023,19 +1055,19 @@
       const save = el("button", "btn-primary", "Save my plan"); save.type = "button";
       save.addEventListener("click", async () => {
         msg.textContent = "";
-        if (!first.value.trim() || !last.value.trim()) { msg.textContent = "Enter your first and last name."; return; }
         if (!/^\d{5}$/.test(zip.value.trim())) { msg.textContent = "Enter a 5-digit ZIP code."; return; }
         if (!(num(dy.value) > 0)) { msg.textContent = "Enter how many days you can work."; return; }
         if (!(num(hr.value) > 0)) { msg.textContent = "Enter how many hours you'll drive."; return; }
         save.disabled = true;
         try {
-          await TN.zones.savePlan({ username: localStorage.getItem("tn-board-name") || "Scout", first: first.value.trim(), last: last.value.trim(), zip: zip.value.trim(), maxHours: num(hr.value), days: num(dy.value) });
+          if (!who.first || !who.last) { const r = await TN.account.check(); if (r && r.account) { who.first = r.account.first || who.first; who.last = r.account.last || who.last; } }
+          await TN.zones.savePlan({ username: localStorage.getItem("tn-board-name") || "Scout", first: who.first, last: who.last, zip: zip.value.trim(), maxHours: num(hr.value), days: num(dy.value) });
           await shareLocationNow();
           notice("Trip data submitted", "", undefined, () => show("areas"));
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }
         save.disabled = false;
       });
-      const card = el("div", "plan-card center"); card.append(lf, ll, lz, ld, lh, save, msg);
+      const card = el("div", "plan-card center"); card.append(lz, ld, lh, save, msg);
       box.replaceChildren(el("h2", "", "Plan a trip"), el("p", "plan-sub", "Fill out this form with internet connection."), el("p", "plan-sub", "Your manager will use it to assign a zone to you."), card);
     } catch (e) { planMsg("plan", e.message || "Something went wrong.", "Try again", renderPlan); }
   }
@@ -1046,7 +1078,8 @@
 
   /** Nearby scouts: choose public or private, and see where other scouts are. */
   /** First time only: a pop-up asks if they want to join. Joining is what lets them see (and be seen on) the map. */
-  const nearbyJoined = () => { try { return localStorage.getItem("tn-nearby-joined") === "1"; } catch (e) { return false; } };
+  const nearbyWho = () => { try { return (TN.board.uid && TN.board.uid()) || "1"; } catch (e) { return "1"; } };   // the choice belongs to the account, not the phone
+  const nearbyJoined = () => { try { return localStorage.getItem("tn-nearby-joined") === nearbyWho(); } catch (e) { return false; } };
   const askJoinNearby = () => new Promise((resolve) => {
     const body = el("div"); body.append(el("p", "confirm-text", "Other Trail Notes users can see your exact location if your profile is public, or a 20-mile radius if you pick private. You can go offline at any time."));
     const row = el("div", "confirm-row"), later = el("button", "btn-ghost", "Maybe later"), join = el("button", "btn-primary", "Join");
@@ -1069,7 +1102,7 @@
       const g = el("div", "plan-card"); const gm = el("div", "zmap-box ghost-box"); gm.append(nearbyGhost()); g.append(el("h3", "", "MAP"), gm);
       $("nearby-body").replaceChildren(el("h2", "", "Nearby scouts"), g);
       if (!(await askJoinNearby())) { show("areas"); setDrawer(true); return; }   // Maybe later: back to the menu
-      try { localStorage.setItem("tn-nearby-joined", "1"); } catch (e) { /* ignore */ }
+      try { localStorage.setItem("tn-nearby-joined", nearbyWho()); } catch (e) { /* ignore */ }
     }
     show("nearby"); planMsg("nearby", "Loading…");
     if (!(await planReady("nearby"))) return;
@@ -3634,9 +3667,75 @@
     });
     const row = el("div", "confirm-row");
     row.append(cancel, save);
-    body.append(h, typeLab, sel, nameLab, name, descLab, desc, coLab, co, here, coMsg, row);
+    const viewBtn = el("button", "btn-ghost wide", "View my POIs"); viewBtn.type = "button";
+    viewBtn.addEventListener("click", () => viewOffTrailPois());
+    body.append(h, typeLab, sel, nameLab, name, descLab, desc, coLab, co, here, coMsg, row, viewBtn);
     setDrawer(false);
     show("poi");
+  }
+
+  /** The off-trail POIs made on this phone: today's by default, each as a card you can open, edit or delete. */
+  async function viewOffTrailPois(all) {
+    const body = $("poi-body");
+    body.replaceChildren();
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const list = (((await db.get("kv", "offpois")) || [])).slice().sort((x, y) => (y.at || Number(y.id) || 0) - (x.at || Number(x.id) || 0));
+    const shown = all ? list : list.filter((p) => (p.at || Number(p.id) || 0) >= day0.getTime());
+    const h = el("h2", "", all ? "All my POIs" : "My POIs today");
+    body.append(h);
+    if (!shown.length) body.append(el("p", "plan-sub", all ? "No POIs on this phone yet." : "No POIs saved today."));
+    for (const p of shown) {
+      const card = el("div", "plan-card poi-card");
+      const t = p.at || Number(p.id) || 0;
+      card.append(el("strong", "", p.name), el("div", "plan-sub", p.type), el("p", "confirm-text", p.desc));
+      if (p.coords) card.append(el("div", "plan-sub", `${p.coords.lat}, ${p.coords.lon}`));
+      card.append(el("div", "plan-sub", `${all ? usDate(t) + ", " : ""}${clock(t)} · ${p.syncedAt ? "Sent to Drive" : "Saved on this phone"}`));
+      const row = el("div", "confirm-row");
+      const edit = el("button", "btn-ghost", "Edit"); edit.type = "button"; edit.addEventListener("click", () => editOffTrailPoi(p, () => viewOffTrailPois(all)));
+      const del = el("button", "btn-ghost", "Delete"); del.type = "button";
+      del.addEventListener("click", async () => {
+        if (!(await confirmDelete(`Delete ${p.name}?`, "This removes the POI from this phone. A copy already sent to your Drive stays there.", "Delete"))) return;
+        const cur = (await db.get("kv", "offpois")) || [];
+        await db.put("kv", cur.filter((x) => x.id !== p.id), "offpois");
+        viewOffTrailPois(all);
+      });
+      row.append(del, edit); card.append(row); body.append(card);
+    }
+    const more = el("button", "btn-ghost wide", all ? "Show today only" : "Show all my POIs"); more.type = "button";
+    more.addEventListener("click", () => viewOffTrailPois(!all));
+    const back = el("button", "btn-ghost wide", "Back to Create POI"); back.type = "button";
+    back.addEventListener("click", () => createOffTrailPoi());
+    body.append(more, back);
+    show("poi");
+  }
+
+  function editOffTrailPoi(p, done) {
+    const body = el("div");
+    const sel = el("select"); for (const t of POI_TYPES) { const o = el("option", "", t); o.value = t; sel.append(o); } sel.value = p.type;
+    const name = el("input"); name.type = "text"; name.value = p.name;
+    const desc = el("textarea"); desc.rows = 4; desc.value = p.desc;
+    const co = el("input"); co.type = "text"; co.value = p.coords ? `${p.coords.lat}, ${p.coords.lon}` : ""; co.placeholder = "e.g. 44.0582, -121.3153";
+    const parseCo = (t) => { const m = String(t).match(/(-?\d+(?:\.\d+)?)\s*[°,;\s]\s*(-?\d+(?:\.\d+)?)/); if (!m) return null; const la = Number(m[1]), lo = Number(m[2]); return Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? { lat: la, lon: lo } : null; };
+    const msg = el("p", "plan-sub");
+    const save = el("button", "btn-primary", "Save"), cancel = el("button", "btn-ghost", "Cancel"); save.type = cancel.type = "button";
+    cancel.addEventListener("click", () => closeSheet());
+    save.addEventListener("click", async () => {
+      if (!name.value.trim()) { msg.textContent = "Enter a name."; return; }
+      if (desc.value.trim().split(/\s+/).filter(Boolean).length < 3) { msg.textContent = "3 word minimum required for POI description."; return; }
+      if (co.value.trim() && !parseCo(co.value)) { msg.textContent = "Use latitude, longitude like 44.0582, -121.3153."; return; }
+      const cur = (await db.get("kv", "offpois")) || [];
+      const i = cur.findIndex((x) => x.id === p.id);
+      if (i >= 0) {
+        const next = { ...cur[i], type: sel.value, name: name.value.trim(), desc: desc.value.trim() };
+        if (co.value.trim()) next.coords = parseCo(co.value); else delete next.coords;
+        delete next.syncedAt;   // changed: it goes to Drive again on the next sync
+        cur[i] = next; await db.put("kv", cur, "offpois");
+      }
+      closeSheet(); done();
+    });
+    const row = el("div", "confirm-row"); row.append(cancel, save);
+    body.append(el("label", "small-label", "Type"), sel, el("label", "small-label", "Name"), name, el("label", "small-label", "Brief description"), desc, el("label", "small-label", "Coordinates (optional)"), co, msg, row);
+    openSheet("Edit POI", body);
   }
 
   // ---------- the pop-up sheet ----------
@@ -3809,6 +3908,7 @@
       else if ($("drawer").classList.contains("open")) setDrawer(false);
     });
     wireSwipe();
+    wireHomeSaver();
 
     $("new-area").addEventListener("click", () => openStart("new"));
     $("add-trails").addEventListener("click", () => openStart("add"));
@@ -4164,7 +4264,7 @@
           await db.put("kv", [], "areas");
           for (const k of ["sheetLink", "sheetAreas", "sheetCounts", "sheetCheckedAt", "lastSync"]) await db.del("kv", k).catch(() => {});
           await db.put("kv", 1, "sheetCleared");
-          drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ }
+          drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); localStorage.removeItem("tn-nearby-joined"); localStorage.removeItem("tn-offline"); } catch (e) { /* ignore */ }
           await renderSync(); await enforceAccount();   // back to Welcome
         }),
         mk("Restart tutorial", async () => { show("areas"); setTimeout(() => { if (!TN.tour.running()) runTour(); }, 300); }),

@@ -166,7 +166,8 @@
   function drawMap(box, points, polys) {
     box.textContent = "";
     const W = box.clientWidth || 340, H = 360;
-    const pts = points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).concat((polys || []).flatMap((z) => z.poly.map(([lat, lon]) => ({ lat, lon }))));
+    const ringEdges = (p) => { const d = p.radiusMi / 69, dl = p.radiusMi / (69 * Math.max(0.2, Math.cos(rad(p.lat)))); return [{ lat: p.lat + d, lon: p.lon }, { lat: p.lat - d, lon: p.lon }, { lat: p.lat, lon: p.lon + dl }, { lat: p.lat, lon: p.lon - dl }]; };   // a circle has to fit on the map too
+    const pts = points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).flatMap((p) => (p.radiusMi ? [p, ...ringEdges(p)] : [p])).concat((polys || []).flatMap((z) => z.poly.map(([lat, lon]) => ({ lat, lon }))));
     if (!pts.length) { box.append(Object.assign(document.createElement("p"), { className: "plan-sub", textContent: "Nothing to show on the map yet." })); return; }
     const px = (lat, lon, z) => { const n = 256 * 2 ** z, sin = Math.sin(rad(lat)); return { x: ((lon + 180) / 360) * n, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * n }; };
     const unpx = (x, y, z) => { const n = 256 * 2 ** z; const lon = (x / n) * 360 - 180; const t = Math.PI * (1 - (2 * y) / n); return { lat: (Math.atan(Math.sinh(t)) * 180) / Math.PI, lon }; };
@@ -210,10 +211,18 @@
       for (const p of points) {
         const q = px(p.lat, p.lon, z), x = q.x - left, y = q.y - top;
         if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
-        const m = document.createElement("div"); m.className = `zmap-pin ${p.kind}`; m.style.left = `${x}px`; m.style.top = `${y}px`;
+        let rpx = 0;
+        if (p.radiusMi) {   // a private scout is a circle around their area, not a dot
+          rpx = (p.radiusMi * 1609.344) / ((156543.03392 * Math.cos(rad(p.lat))) / 2 ** z);
+          const c = document.createElementNS(NS, "circle");
+          c.setAttribute("cx", x.toFixed(1)); c.setAttribute("cy", y.toFixed(1)); c.setAttribute("r", rpx.toFixed(1));
+          c.setAttribute("fill", "#8b949e"); c.setAttribute("fill-opacity", "0.22"); c.setAttribute("stroke", "#8b949e"); c.setAttribute("stroke-width", "2"); c.setAttribute("stroke-dasharray", "6 5");
+          svg.append(c);
+        }
+        const m = document.createElement("div"); m.className = `zmap-pin ${p.kind}${p.radiusMi ? " ring" : ""}`; m.style.left = `${x}px`; m.style.top = `${y}px`;
         m.append(Object.assign(document.createElement("span"), { textContent: p.label }));
         pins.append(m);
-        if (p.onTap) spots.push({ x, y, p });
+        if (p.onTap) spots.push({ x, y, p, r: rpx });
       }
     }
     const zoomBy = (d, at) => {   // keeps the spot under your finger still
@@ -248,8 +257,8 @@
       const was = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); pinch = 0;
       if (e.type === "pointerup" && was && moved < 8 && !e.target.closest(".zmap-ctl")) {   // a tap, not a drag: open the nearest tappable dot
         const r = map.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-        let best = null, bd = 28;
-        for (const s of spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = s; } }
+        let best = null, bd = Infinity;
+        for (const s of spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < Math.max(28, s.r || 0) && d < bd) { bd = d; best = s; } }
         if (best) best.p.onTap();
       }
     };

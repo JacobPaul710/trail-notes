@@ -48,7 +48,13 @@
       if (!r.ok && r.status !== 404) throw await why(r, path);
     };
     const mine = await B().me().catch(() => null);
-    if (mine && mine.username) await gone(`usernames/${String(mine.username).toLowerCase()}`);
+    if (mine && mine.username) {
+      // Release the name only if it is really yours. A name that belongs to someone else, or that the rules won't let go of, never stops you starting over.
+      try {
+        const path = `usernames/${String(mine.username).toLowerCase()}`, look = await B().api(path);
+        if (look.ok && B().fromDoc(await look.json()).uid === uid) { const r = await B().api(path, { method: "DELETE" }); if (!r.ok && root.TN.errlog) root.TN.errlog.add("delete-username", new Error(`status ${r.status}`)); }
+      } catch (e) { if (e && e.code === "AUTH") throw e; }
+    }
     await gone(`scouts/${uid}`); await gone(`nearbyContact/${uid}`); await gone(`nearby/${uid}`);
     const res = await B().api(`accounts/${uid}`, { method: "DELETE" });
     if (!res.ok && res.status !== 404) throw await why(res, "accounts");

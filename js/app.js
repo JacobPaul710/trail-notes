@@ -559,7 +559,7 @@
     const body = $("hall-body");
     body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", text));
     if (text === "Loading…") body.append(softRows());
-    if (btnText) { const b = el("button", "hall-btn", btnText); b.type = "button"; b.addEventListener("click", onBtn); const w = el("div", "hall-msg"); w.append(b); body.append(w); }
+    if (btnText) { const b = el("button", "hall-btn", btnText); b.type = "button"; b.addEventListener("click", onBtn); const w = el("div", "hall-msg hall-actions"); w.append(b); body.append(w); }
   }
 
   async function renderHall() {
@@ -574,7 +574,7 @@
       }
       const body = $("hall-body");
       const go = (intent) => { sessionStorage.setItem("tn-hall-return", "1"); sessionStorage.setItem("tn-hall-intent", intent); drive.signIn(true); };
-      const w = el("div", "hall-msg");
+      const w = el("div", "hall-msg hall-actions");
       for (const [label, intent] of [["View the Hall", "view"], ["Create an account", "create"]]) { const b = el("button", "hall-btn", label); b.type = "button"; b.addEventListener("click", () => go(intent)); w.append(b); }
       body.replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", "View the Hall, or create an account to join it. Your Google account is how you sign in and how you recover your name."), w);
       return;
@@ -649,7 +649,7 @@
       try { hall.scouts = (await TN.board.list()).concat(TN.seed.fakeScouts()); hall.loadedAt = Date.now(); hall.open = null; hallBoard(); }
       catch (e) { hallMsg(e.message || "Something went wrong.", "Try again", renderHall); }
     });
-    const w = el("div", "hall-msg"); w.append(join, look);
+    const w = el("div", "hall-msg hall-actions"); w.append(join, look);
     $("hall-body").replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", "Join the Hall to appear on the high scores, or just view it without joining."), w);
   }
 
@@ -1199,7 +1199,7 @@
         const asWho = saved === "public" ? ` as ${(listing && listing.name) || myName}${myContact ? `, ${myContact}` : ""}` : "";
         info.textContent = !changed ? (saved !== "offline" && !pos ? "You're set, but this app can't see your location, so you won't show on the map. Turn on location for this app." : saved === "offline" ? "Your location will not show on the map until you switch back to Public or Private." : `Your ${saved} profile is active on the map${asWho}.`)
           : vis === "offline" ? "Your location will not show on the map until you switch back to Public or Private."
-          : vis === "public" ? "Only scouts who've joined Nearby scouts can see your exact location. They can tap your name to get your contact info." : "Scouts who have joined can see your location within about 20 miles. Your name and contact stay hidden.";
+          : vis === "public" ? "Only scouts who've joined Nearby scouts can see your exact location. They can tap your name to get your contact info." : "Scouts who have joined see only a wide circle around your area, never your exact spot. Your name and contact stay hidden.";
         ln.hidden = lc.hidden = vis !== "public";   // the choices only show for Public
         save.hidden = !changed;
       };
@@ -1248,9 +1248,9 @@
             let c = ""; try { c = await N.contactOf(d.id); } catch (e) { /* hidden */ }
             notice(d.name || "Scout", c ? `Contact: ${c}` : "No contact shared.");
           } }
-        : { lat: d.lat, lon: d.lon, kind: "priv", label: "Private", onTap: () => notice("Private scout", "This scout's name and contact are hidden.") });
+        : { lat: d.lat, lon: d.lon, kind: "priv", radiusMi: 15, label: "Private", onTap: () => notice("Private scout", "This scout's name and contact are hidden.") });
       if (pos && saved !== "offline") dots.push({
-        ...(saved ? N.spot(pos, saved) : { lat: pos.latitude, lon: pos.longitude }), kind: "me", label: "You",   // placed where others see you
+        ...(saved ? N.spot(pos, saved) : { lat: pos.latitude, lon: pos.longitude }), kind: "me", radiusMi: saved === "private" ? 15 : 0, label: "You",   // placed where others see you
         onTap: () => saved === "public" ? notice(`${listing.name || "You"} (how others see you)`, `Contact: ${myContact || "none shared"}`)
           : saved === "private" ? notice("Private scout (how others see you)", "Your name and contact are hidden.")
           : notice("You", "You're not on the map yet. Pick Public or Private and tap Save."),

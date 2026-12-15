@@ -995,3 +995,11 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .acct-row .acct-btn { min-width: 104px; min-height: 40px; padding: 0 14px; }
 .acct-row .acct-btn.suspend { border-color: #e8a33d; background: color-mix(in srgb, #e8a33d 22%, var(--card)); }
 .acct-row .acct-btn.remove { border-color: #e5484d; background: color-mix(in srgb, #e5484d 22%, var(--card)); }
+
+.zmap-pin.ring { background: transparent; border-color: transparent; box-shadow: none; animation: none; }
+.zmap-pin.ring span { left: 4px; top: -6px; }
+
+/* Hall of Scouts: stacked buttons are the same width, centered, with a gap between them */
+.hall-actions { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: 100%; max-width: 280px; margin: 16px auto; }
+.hall-actions .hall-btn { width: 100%; }
+.hall-form .hall-btn { width: 100%; }

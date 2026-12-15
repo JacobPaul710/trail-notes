@@ -13,6 +13,18 @@
 
   const sideOf = (pt) => { const W = Math.min(innerWidth, tile()), H = Math.min(innerHeight, tile()), d = { L: pt[0], R: W - pt[0], T: pt[1], B: H - pt[1] }; return Object.keys(d).sort((a, b) => d[a] - d[b])[0]; };   // which edge of the screen a point is nearest to
 
+  /** The picture's lines are short straight pieces; the light runs along a rounded copy of each, so it glides round the corners instead of snapping. */
+  function smooth(d) {
+    const P = [], re = /(-?\d+(?:\.\d+)?)[\s,]+(-?\d+(?:\.\d+)?)/g; let m;
+    while ((m = re.exec(d))) P.push([+m[1], +m[2]]);
+    if (P.length < 3) return d;
+    const f = (n) => Math.round(n * 10) / 10, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let o = `M${f(P[0][0])} ${f(P[0][1])}`, q = mid(P[0], P[1]);
+    o += ` L${f(q[0])} ${f(q[1])}`;
+    for (let i = 1; i < P.length - 1; i++) { q = mid(P[i], P[i + 1]); o += ` Q${f(P[i][0])} ${f(P[i][1])} ${f(q[0])} ${f(q[1])}`; }
+    return o + ` L${f(P[P.length - 1][0])} ${f(P[P.length - 1][1])}`;
+  }
+
   /** The long lines that cross the screen, read from the same topo picture the background uses. */
   function pickLines() {
     if (lines && lines.length) return lines;   // an empty result is not kept: if the background picture loads late, the next try finds the lines
@@ -27,8 +39,9 @@
       probe.setAttribute("viewBox", `0 0 ${SRC} ${SRC}`); probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden";
       document.body.append(probe);
       for (const p of doc.querySelectorAll("path")) {
-        for (const d of (p.getAttribute("d") || "").split(/(?=M)/)) {   // each path holds many separate lines
-          if (d.length < 40) continue;
+        for (const d0 of (p.getAttribute("d") || "").split(/(?=M)/)) {   // each path holds many separate lines
+          if (d0.length < 40) continue;
+          const d = smooth(d0);
           const q = document.createElementNS(NS, "path"); q.setAttribute("d", d); probe.append(q);
           const L = q.getTotalLength(), N = Math.max(20, Math.min(500, Math.ceil(L / 5)));
           let first = -1, last = -1, inside = 0;

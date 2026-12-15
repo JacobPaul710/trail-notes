@@ -4524,5 +4524,5 @@
     document.body.replaceChildren(box);
   }
 
-  start().then(() => { try { localStorage.setItem(FAILS, "0"); } catch (e) { /* ignore */ } }).catch(launchFailed);
+  start().then(() => { document.documentElement.classList.add("ready"); try { localStorage.setItem(FAILS, "0"); } catch (e) { /* ignore */ } }).catch((e) => { document.documentElement.classList.add("ready"); launchFailed(e); });
 })();

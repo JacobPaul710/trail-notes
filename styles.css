@@ -52,11 +52,11 @@ body {
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
-  animation: app-in .5s ease-out;   /* a short fade when the app opens, instead of a hard flash */
+  transition: opacity .5s ease-out;   /* a short fade once the app is built, instead of a hard flash */
 }
 html { background: var(--bg); }   /* so the fade never shows white */
-@keyframes app-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { body { animation: none; } }
+html:not(.ready) body { opacity: 0; }   /* hidden until the first screen is built (js/theme-early.js reveals it after 1.5s at the latest) */
+@media (prefers-reduced-motion: reduce) { body { transition: none; } }
 /* the topo lines, same as Trail Engine */
 body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;

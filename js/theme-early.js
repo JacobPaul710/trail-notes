@@ -14,3 +14,5 @@ try {
     for (var i = 0; i < links.length; i++) links[i].href = links[i].getAttribute("href").replace(/\.png$/, th + ".png");
   }
 } catch (e) {}
+// Safety net for the fade-in: if the app is slow or fails to start, show the page anyway after 1.5 seconds.
+setTimeout(function () { document.documentElement.classList.add("ready"); }, 1500);

@@ -54,7 +54,6 @@ body {
   overscroll-behavior-y: none;
   transition: opacity .5s ease-out;   /* a short fade once the app is built, instead of a hard flash */
 }
-html { background: var(--bg); }   /* so the fade never shows white */
 html:not(.ready) body { opacity: 0; }   /* hidden until the first screen is built (js/theme-early.js reveals it after 1.5s at the latest) */
 @media (prefers-reduced-motion: reduce) { body { transition: none; } }
 /* the topo lines, same as Trail Engine */

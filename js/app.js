@@ -918,13 +918,9 @@
     const rl = el("label", "agree-row remember-row"), remember = el("input"); remember.type = "checkbox"; remember.checked = true;
     rl.append(remember, el("span", "", "Remember me"));
     const note = el("p", "tw-note", "");
-    const legal = el("p", "tw-note tw-legal"); legal.append("By continuing you agree to the ");
-    const t = el("a", "", "Terms"); t.href = "terms.html"; t.target = "_blank"; t.rel = "noopener";
-    const pv = el("a", "", "Privacy Policy"); pv.href = "privacy.html"; pv.target = "_blank"; pv.rel = "noopener";
-    legal.append(t, " and ", pv, ".");
     const ver = el("button", "tw-ver", (($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0] ? `v${($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0]}` : "")); ver.type = "button"; ver.setAttribute("aria-label", "Version. Tap to check for updates");
     ver.addEventListener("click", () => { const b = document.querySelector(".ver-hit"); if (b) b.click(); });   // same check as the version in the menu
-    const foot = el("div", "tw-foot"); foot.append(legal, ver);
+    const foot = el("div", "tw-foot"); foot.append(ver);
     wrap.append(logo, el("h2", "tw-title", "Welcome to Trail Notes"), el("p", "tw-sub", "Scout smarter."), cont, rl, note, foot);
     // Hold a finger down for half a second and everything fades away, leaving only the lines running like a screensaver. Tap to bring it all back.
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {

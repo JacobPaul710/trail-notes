@@ -2215,10 +2215,48 @@
     }
   }
 
-  async function linkFromHome() {
-    const link = $("home-link").value.trim();
-    const say = (t, k) => { $("home-link-status").textContent = t; $("home-link-status").className = `paste-status ${k || ""}`; };
-    const btn = $("home-link-btn");
+  /** Forgets the linked sheet (its locations stay until the new sheet is linked). */
+  async function forgetSheetLink() {
+    state.sheetLink = "";
+    state.sheetAreas = [];
+    state.sheetCounts = {};
+    state.sheetError = "";
+    state.sheetCheckedAt = 0;
+    await db.del("kv", "sheetLink").catch(() => {});
+    db.put("kv", 1, "sheetCleared").catch(() => {});
+    await db.del("kv", "sheetCheckedAt").catch(() => {});
+    await renderAreas();
+  }
+
+  /** The "Link a sheet" pop-up: online pastes the sheet's link right here, offline goes to the paste-a-trail-list screen. replacing = a sheet is already linked: it is only let go once you choose Online. */
+  function askLinkSheet(replacing) {
+    const body = el("div");
+    body.append(el("p", "confirm-text", "Are you online or offline right now?"));
+    const row = el("div", "confirm-row");
+    const off = el("button", "btn-ghost", "Offline"), on = el("button", "btn-primary", "Online");
+    off.type = on.type = "button";
+    row.append(off, on);
+    body.append(row);
+    off.addEventListener("click", () => { closeSheet(); openStart("new"); });
+    on.addEventListener("click", async () => {
+      if (replacing) await forgetSheetLink();
+      body.textContent = "";
+      body.append(el("p", "confirm-text", "Paste your Trail List sheet's link."));
+      const input = el("input"); input.id = "home-link"; input.type = "text"; input.inputMode = "url"; input.autocomplete = "off"; input.placeholder = "https://docs.google.com/spreadsheets/d/…"; input.setAttribute("aria-label", "Trail sheet link");
+      const status = el("span", "paste-status"); status.id = "home-link-status"; status.setAttribute("aria-live", "polite");
+      const go = el("button", "plan-launch", "Link sheet"); go.type = "button"; go.id = "home-link-btn";
+      const cancel = el("button", "btn-ghost", "Cancel"); cancel.type = "button";
+      cancel.addEventListener("click", closeSheet);
+      go.addEventListener("click", async () => { if (await linkFromHome(input, status, go)) closeSheet(); });
+      body.append(input, status, go, cancel);
+      input.focus({ preventScroll: true });
+    });
+    openSheet("Link a sheet", body, { center: true, noFocus: true });
+  }
+
+  async function linkFromHome(input, status, btn) {
+    const link = input.value.trim();
+    const say = (t, k) => { status.textContent = t; status.className = `paste-status ${k || ""}`; };
     btn.disabled = true;
     btn.textContent = "Reading…";
     try {
@@ -2237,8 +2275,10 @@
       await autoAddAreas();
       say("");
       renderSheetPanel();
+      return true;
     } catch (e) {
       say(e.message, "warn");
+      return false;
     } finally {
       btn.disabled = false;
       btn.textContent = "Link sheet";
@@ -4143,7 +4183,6 @@
     wireSwipe();
     wireHomeSaver();
 
-    $("new-area").addEventListener("click", () => openStart("new"));
     $("add-trails").addEventListener("click", () => openStart("add"));
     $("submitted-back").addEventListener("click", () => { renderArea(); show("area"); });
     $("area-back").addEventListener("click", async () => { if (state.saveDesc) await state.saveDesc(); await renderAreas(); show("areas"); });
@@ -4153,23 +4192,9 @@
     });
     $("paste").addEventListener("input", readPaste);
     $("paste-btn").addEventListener("click", pasteFromClipboard);
-    $("home-link-btn").addEventListener("click", linkFromHome);
+    $("home-link-open").addEventListener("click", () => askLinkSheet(false));
     $("sheet-refresh").addEventListener("click", () => refreshSheetAreas(true));
-    $("home-new-sheet").addEventListener("click", async () => {
-      state.sheetLink = "";
-      state.sheetAreas = [];
-      state.sheetCounts = {};
-      state.sheetError = "";
-      state.sheetCheckedAt = 0;
-      await db.del("kv", "sheetLink").catch(() => {});
-      db.put("kv", 1, "sheetCleared").catch(() => {});
-      await db.del("kv", "sheetCheckedAt").catch(() => {});
-      $("home-link").value = "";
-      await renderAreas();
-      show("areas");
-      $("home-link").focus();
-      toast("Paste the new sheet's link on Home.");
-    });
+    $("home-new-sheet").addEventListener("click", () => askLinkSheet(true));
     window.addEventListener("online", () => refreshSheetAreas());
     window.addEventListener("offline", renderSheetPanel);
     $("change-link").addEventListener("click", () => {

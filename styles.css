@@ -741,7 +741,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .sheet-wrap.center .sheet { border-radius: 22px; }
 .mic-area.panel .mic-hint { max-width: 330px; text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: .01ms !important; } }
-#home-link-btn { margin-top: 10px; }
+#home-link-btn, #home-link-open { margin-top: 10px; }
 
 #sync-sub { white-space: pre-line; }
 
@@ -755,7 +755,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .drawer-trail-list input { width: 100%; }
 .drawer-trail-list .panel-row, .drawer-trail-list .sheet-head { gap: 10px; }
 #sync-title { font-size: 16px; }
-.drawer-trail-list #home-link-btn, .drawer-trail-list #home-new-sheet { width: 100%; }
+.drawer-trail-list #home-link-open, .drawer-trail-list #home-new-sheet { width: 100%; }
 
 .sync-bar { flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 18px 16px; }
 .sync-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -764,7 +764,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 
 .drive-card .drawer-head { justify-content: flex-start; }
 .drive-card .sync-view { display: block; text-align: center; }
-#drawer-signin, #home-link-btn { width: 100%; }
+#drawer-signin, #home-link-btn, #home-link-open { width: 100%; }
 #new-area small { font-weight: 400; font-size: 13px; opacity: .8; }
 .sync-head[hidden] { display: none; }
 

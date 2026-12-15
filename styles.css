@@ -896,7 +896,7 @@ body.gated .back-btn, body.gated .menu-btn { display: none !important; }
 
 .pack-list { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; }
 .pack-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 6px 12px 6px 14px; border-radius: 12px; border: 1px solid var(--btn-line); background: var(--card); color: var(--text); font-size: 15px; }
-.pack-info { display: flex; flex-direction: column; gap: 1px; }
+.pack-info { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 1px; }
 .pack-info .pack-name { font-weight: 600; }
 .pack-info .pack-price { color: var(--muted); font-size: 13px; }
 .stepper { display: flex; align-items: center; gap: 4px; }

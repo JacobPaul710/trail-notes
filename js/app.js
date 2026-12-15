@@ -825,6 +825,28 @@
     } catch (e) { /* quiet: it tries again next time */ }
     paintCredits();
   }
+  /** Back from Stripe (?paid=1): wait for the credits to land, then thank them on the home screen. OK opens the side menu. */
+  async function paymentReturn() {
+    history.replaceState(null, "", location.pathname);
+    show("areas");
+    const wait = el("div"); wait.append(el("p", "confirm-text", "Finishing up…"));
+    openSheet("Payment received", wait, { center: true, noClose: true, noFocus: true });
+    let before = 0;
+    try { before = (await TN.billing.init(TN.board.uid() || (TN.account.cached() || {}).uid || "")).bought || 0; } catch (e) { /* ignore */ }
+    let after = before;
+    for (let i = 0; i < 8; i++) {
+      await billingSync();
+      after = (await creditsState()).bought;
+      if (after > before) break;
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+    closeSheet();
+    const s = await creditsState(), added = after - before, left = Math.max(0, s.left);
+    const msg = added > 0
+      ? `You've added ${added} ${added === 1 ? "trail" : "trails"}! You now have ${left} trail ${left === 1 ? "credit" : "credits"}. Enjoy exploring!`
+      : "Your trail credits will show up in a moment. Enjoy exploring!";
+    notice("Payment received", msg, null, () => setDrawer(true));
+  }
   async function startRegistration() {
     show("plan"); planMsg("plan", "Loading…");
     const ok = await planReady("plan", () => { show("areas"); notice("Account created", "You're all set. You can start trails."); billingSync(); });
@@ -4534,7 +4556,8 @@
     $("credits-chip").addEventListener("click", () => { setDrawer(false); openBuy(); });
     document.addEventListener("tn-drawer-open", paintCredits);
     window.addEventListener("online", billingSync);
-    paintCredits(); setTimeout(billingSync, 2500);
+    paintCredits();
+    if (/[?&]paid=1\b/.test(location.search)) paymentReturn(); else setTimeout(billingSync, 2500);
     TN.account.trackActive(document);
     setTimeout(() => TN.account.trackPresence(document), 5000);   // managers see a green light while the app is open
     const appVer = () => ($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0];

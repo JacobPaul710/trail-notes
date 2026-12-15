@@ -453,7 +453,10 @@
         sheetProblem = code === 404 ? "The Trail List sheet could not be found. Link the sheet again."
           : code === 403 ? "You don't have permission to edit the Trail List sheet. Ask the sheet owner for edit access."
           : code === 400 && bad ? "The trail's location tab was not found in the Trail List sheet."
-          : "Please submit a bug report.";
+          : code === 401 ? "Your Google sign-in expired. Sign in again with Sync, then try again."
+          : code === 429 || code >= 500 ? "Google was busy. Try again in a minute."
+          : /failed to fetch|networkerror|load failed/i.test(e.message || "") ? "The Trail List sheet could not be reached. Check your signal and try again."
+          : `Please submit a bug report. (${code ? "error " + code : "error"}: ${String(e.message || e).replace(/\s+/g, " ").slice(0, 70)})`;
       }
     }
     return tracked ? ` ${plural(tracked, "trail", "trails")} marked Tracked on your sheet.` : "";
@@ -1522,7 +1525,7 @@
       await syncPoiFiles(files.map((f) => f.card));
       let sheetNote = "";
       sheetProblem = "";
-      try { sheetNote = await markTrackedOnSheets(files.map((f) => f.card)); } catch (e) { sheetNote = ""; sheetProblem = "Please submit a bug report."; }
+      try { sheetNote = await markTrackedOnSheets(files.map((f) => f.card)); } catch (e) { sheetNote = ""; TN.errlog && TN.errlog.add("sheet-status", e); sheetProblem = `Please submit a bug report. (error: ${String((e && e.message) || e).replace(/\s+/g, " ").slice(0, 70)})`; }
       const who = drive.account();
       const msg = `Sent ${plural(todo.length, "trail", "trails")} to the Trail Notes folder in your Google Drive${who ? ` (${who})` : ""}. To check, open Drive and look for that folder.${sheetNote}${photosSent ? ` Also sent ${plural(photosSent, "POI photo", "POI photos")}.` : ""}`;
       TN.errlog.send(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], () => ({ screen: state.view }));   // quiet: the support team gets the log, the scout never sees it

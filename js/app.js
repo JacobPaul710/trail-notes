@@ -4174,6 +4174,18 @@
     state.sheetCheckedAt = (await db.get("kv", "sheetCheckedAt")) || 0;
     state.sheetCounts = (await db.get("kv", "sheetCounts")) || {};
     state.removedAreas = (await db.get("kv", "removedAreas")) || [];
+    // ONE-TIME clean-up (v0.74.57): empties the old test locations from this phone. Taken out again in the next version.
+    try {
+      if (!localStorage.getItem("tn-wipe-0.74.57")) {
+        localStorage.setItem("tn-wipe-0.74.57", "1");
+        for (const c of await db.all("areacards")) await db.del("areacards", c.key);
+        for (const r of await db.all("recordings")) await db.del("recordings", r.id);
+        state.areas = []; state.sheetLink = ""; state.sheetAreas = []; state.sheetCounts = {}; state.sheetCheckedAt = 0;
+        await db.put("kv", [], "areas");
+        for (const k of ["sheetLink", "sheetAreas", "sheetCounts", "sheetCheckedAt"]) await db.del("kv", k).catch(() => {});
+        await db.put("kv", 1, "sheetCleared");
+      }
+    } catch (e) { /* ignore */ }
     state.sheetError = "";
     await migrateOldList();
     await restoreCompleted();

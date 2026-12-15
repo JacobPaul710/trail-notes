@@ -3667,45 +3667,40 @@
     });
     const row = el("div", "confirm-row");
     row.append(cancel, save);
-    const viewBtn = el("button", "btn-ghost wide", "View my POIs"); viewBtn.type = "button";
+    const viewBtn = el("button", "btn-ghost wide", "View POIs"); viewBtn.type = "button";
     viewBtn.addEventListener("click", () => viewOffTrailPois());
     body.append(h, typeLab, sel, nameLab, name, descLab, desc, coLab, co, here, coMsg, row, viewBtn);
     setDrawer(false);
     show("poi");
   }
 
-  /** The off-trail POIs made on this phone: today's by default, each as a card you can open, edit or delete. */
-  async function viewOffTrailPois(all) {
+  /** The off-trail POIs made on this phone that haven't been sent yet. Once they sync to Drive they leave this list. Each is a card you can edit or delete. */
+  async function viewOffTrailPois() {
     const body = $("poi-body");
     body.replaceChildren();
-    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
-    const list = (((await db.get("kv", "offpois")) || [])).slice().sort((x, y) => (y.at || Number(y.id) || 0) - (x.at || Number(x.id) || 0));
-    const shown = all ? list : list.filter((p) => (p.at || Number(p.id) || 0) >= day0.getTime());
-    const h = el("h2", "", all ? "All my POIs" : "My POIs today");
-    body.append(h);
-    if (!shown.length) body.append(el("p", "plan-sub", all ? "No POIs on this phone yet." : "No POIs saved today."));
-    for (const p of shown) {
+    const list = ((await db.get("kv", "offpois")) || []).filter((p) => !p.syncedAt).sort((x, y) => (y.at || Number(y.id) || 0) - (x.at || Number(x.id) || 0));
+    body.append(el("h2", "", "My POIs"), el("p", "plan-sub", "Saved since your last sync."));
+    if (!list.length) body.append(el("p", "plan-sub", "No POIs waiting to sync."));
+    for (const p of list) {
       const card = el("div", "plan-card poi-card");
       const t = p.at || Number(p.id) || 0;
       card.append(el("strong", "", p.name), el("div", "plan-sub", p.type), el("p", "confirm-text", p.desc));
       if (p.coords) card.append(el("div", "plan-sub", `${p.coords.lat}, ${p.coords.lon}`));
-      card.append(el("div", "plan-sub", `${all ? usDate(t) + ", " : ""}${clock(t)} · ${p.syncedAt ? "Sent to Drive" : "Saved on this phone"}`));
+      card.append(el("div", "plan-sub", `${usDate(t)}, ${clock(t)}`));
       const row = el("div", "confirm-row");
-      const edit = el("button", "btn-ghost", "Edit"); edit.type = "button"; edit.addEventListener("click", () => editOffTrailPoi(p, () => viewOffTrailPois(all)));
+      const edit = el("button", "btn-ghost", "Edit"); edit.type = "button"; edit.addEventListener("click", () => editOffTrailPoi(p, () => viewOffTrailPois()));
       const del = el("button", "btn-ghost", "Delete"); del.type = "button";
       del.addEventListener("click", async () => {
-        if (!(await confirmDelete(`Delete ${p.name}?`, "This removes the POI from this phone. A copy already sent to your Drive stays there.", "Delete"))) return;
+        if (!(await confirmDelete(`Delete ${p.name}?`, "This removes the POI from this phone.", "Delete"))) return;
         const cur = (await db.get("kv", "offpois")) || [];
         await db.put("kv", cur.filter((x) => x.id !== p.id), "offpois");
-        viewOffTrailPois(all);
+        viewOffTrailPois();
       });
       row.append(del, edit); card.append(row); body.append(card);
     }
-    const more = el("button", "btn-ghost wide", all ? "Show today only" : "Show all my POIs"); more.type = "button";
-    more.addEventListener("click", () => viewOffTrailPois(!all));
     const back = el("button", "btn-ghost wide", "Back to Create POI"); back.type = "button";
     back.addEventListener("click", () => createOffTrailPoi());
-    body.append(more, back);
+    body.append(back);
     show("poi");
   }
 

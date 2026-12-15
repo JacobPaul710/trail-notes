@@ -522,10 +522,16 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .hall-head, .hall-row-main { display: flex; gap: 8px; padding: 8px; font-size: 14px; align-items: center; }
 .hall-head { background: var(--headbg); color: var(--headfg); font-size: 12px; text-shadow: none; }
 .hall-r { width: 36px; color: var(--rank); }
+.hall-medal { display: inline-flex; align-items: center; gap: 1px; }
+.hall-star { width: 11px; height: 11px; fill: currentColor; }
+.hall-r.m1 { color: #ffd54a; }
+.hall-r.m2 { color: #c9ced6; }
+.hall-r.m3 { color: #cd7f32; }
 .hall-n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hall-row { background: var(--rowa); }
 .hall-row:nth-child(even) { background: var(--rowb); }
-.hall-row.me { outline: 2px solid var(--rank); outline-offset: -2px; }
+.hall:not([data-theme="arcade"]) .hall-row.me .hall-n { color: var(--rank); }
+.hall[data-theme="arcade"] .hall-row.me { outline: 2px solid var(--rank); outline-offset: -2px; }
 .hall-row-main { width: 100%; border: 0; background: transparent; font: inherit; color: inherit; text-shadow: inherit; text-align: left; cursor: pointer; }
 .hall-more { padding: 0 8px 8px 52px; }
 .hall-btn { font: inherit; font-size: 13px; padding: 8px 12px; border: 2px solid var(--edge); background: var(--btnbg); color: var(--btnfg); text-shadow: none; cursor: pointer; }

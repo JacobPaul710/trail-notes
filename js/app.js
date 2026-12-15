@@ -676,6 +676,16 @@
     input.focus({ preventScroll: true });
   }
 
+  const HALL_STAR = '<svg class="hall-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.2 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+  /** The rank cell: places 1 to 3 show gold, silver and bronze stars (3, 2, 1); everyone else shows their number. */
+  function hallRankCell(rank) {
+    const c = el("span", "hall-r");
+    if (rank >= 1 && rank <= 3) {
+      c.classList.add("hall-medal", "m" + rank); c.setAttribute("role", "img"); c.setAttribute("aria-label", ["1st", "2nd", "3rd"][rank - 1] + " place");
+      c.innerHTML = HALL_STAR.repeat(4 - rank);
+    } else c.textContent = rank ? String(rank) : "—";
+    return c;
+  }
   function hallBoard() {
     hall.inProfile = false;
     $("hall-back").querySelector("span").textContent = "Home";
@@ -696,7 +706,7 @@
     for (const s of rows) {
       const row = el("div", "hall-row" + (s.id === B.uid() ? " me" : ""));
       const main = el("button", "hall-row-main"); main.type = "button";
-      main.append(el("span", "hall-r", s.rank ? String(s.rank) : "—"), el("span", "hall-n", s.username), el("span", "", fmtVal(tab, s)));
+      main.append(hallRankCell(s.rank), el("span", "hall-n", s.username), el("span", "", fmtVal(tab, s)));
       main.addEventListener("click", () => { hall.open = hall.open === s.id ? null : s.id; hallBoard(); });
       row.append(main);
       if (hall.open === s.id) {

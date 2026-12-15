@@ -1,5 +1,5 @@
 "use strict";
-// © 2026–2027 Jacob Scott. All rights reserved.
+// © 2026–2027 Scout Smarter LLC. All rights reserved.
 // A soft tap sound on buttons. It uses Web Audio, so it follows the phone's own setting: the ringer switch on
 // silent means no sound, like the keyboard's ticks. No sound files, nothing to download.
 (function () {

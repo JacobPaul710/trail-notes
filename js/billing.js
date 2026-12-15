@@ -107,6 +107,35 @@
     return j.url;
   }
 
+  const num = (n) => (Number.isInteger(n) ? { integerValue: String(n) } : { doubleValue: n });
+  /** What the server's ledger keeps for one finished trail: just what trail credits and the Hall of Scouts need. Added once, never changed. */
+  function ledgerFields(c) {
+    const lv = c.answers && c.answers.level && c.answers.level.status === "answered" ? parseInt(String(c.answers.level.value).replace(/\D/g, ""), 10) : 0;
+    const f = { area: { stringValue: String(c.area || "") }, number: { integerValue: String(c.number) }, at: { integerValue: String(Date.now()) }, outcome: { stringValue: String(c.outcome || "") }, poiCount: { integerValue: String(c.poiCount != null ? c.poiCount : (c.pois || []).length) } };
+    if (c.finishedAt) f.finishedAt = { integerValue: String(Math.round(c.finishedAt)) };
+    if (c.miles > 0) f.miles = num(Number(c.miles));
+    if (lv > 0) f.level = { integerValue: String(lv) };
+    return f;
+  }
+  /** A ledger entry turned back into a (bare) finished trail so the same code can total it. */
+  const fromLedger = (e) => ({ key: `${e.area}#${e.number}`, area: e.area, number: e.number, status: "done", outcome: e.outcome || "", finishedAt: e.finishedAt || 0, miles: e.miles || 0, poiCount: e.poiCount || 0, answers: e.level > 0 ? { level: { status: "answered", value: String(e.level) } } : {} });
+  /** Has the server's ledger confirmed this trail? */
+  const inLedger = (c) => new Set(readJson(SENT, [])).has(ledgerKey(c));
+  /** The trails the server's ledger holds for this scout (as bare finished trails). Throws if it can't be read. */
+  async function ledgerCards(api, uid, fromDoc) {
+    const out = [];
+    let token = "";
+    for (let i = 0; i < 10; i++) {
+      const res = await api(`ledger/${uid}/trails?pageSize=300${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`);
+      if (!res.ok) throw new Error("Couldn't read the ledger.");
+      const j = await res.json();
+      for (const d of j.documents || []) out.push(fromLedger(fromDoc(d)));
+      token = j.nextPageToken || "";
+      if (!token) break;
+    }
+    return out;
+  }
+
   /** Add finished trails to the server's add-only ledger. `api` is the Firebase helper, `uid` this scout. Trails that are already there are skipped. */
   async function flushLedger(cards, api, uid) {
     if (!uid || !navigator.onLine) return 0;
@@ -116,7 +145,7 @@
       const k = ledgerKey(c);
       if (sent.has(k)) continue;
       try {
-        const res = await api(`ledger/${uid}/trails/${k}?currentDocument.exists=false`, { method: "PATCH", body: JSON.stringify({ fields: { area: { stringValue: String(c.area || "") }, number: { integerValue: String(c.number) }, at: { integerValue: String(Date.now()) } } }) });
+        const res = await api(`ledger/${uid}/trails/${k}?currentDocument.exists=false`, { method: "PATCH", body: JSON.stringify({ fields: ledgerFields(c) }) });
         if (res.ok || res.status === 409 || res.status === 412) { sent.add(k); n++; }
         else if (res.status === 401 || res.status === 403) break;   // not signed in or not an active account: try again later
       } catch (e) { break; }
@@ -125,5 +154,5 @@
     return n;
   }
 
-  (root.TN = root.TN || {}).billing = { on, payReady, counts, ledgerKey, localCount, summarize, orderSummary, shortBy, dollars, minCents, state, chipText, verify, init, refresh, checkout, flushLedger, packs, FREE, GRACE };
+  (root.TN = root.TN || {}).billing = { on, payReady, counts, ledgerKey, ledgerFields, fromLedger, inLedger, ledgerCards, localCount, summarize, orderSummary, shortBy, dollars, minCents, state, chipText, verify, init, refresh, checkout, flushLedger, packs, FREE, GRACE };
 })(self);

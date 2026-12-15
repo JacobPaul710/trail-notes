@@ -333,6 +333,18 @@
     for (const f of files) await call(`${API}/${f.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) });
     return files.length;
   }
+  /** After a trail is accepted or rejected: its file ("<trail>.json") and its POI folder in the Trail Notes folder go to the Drive trash (Drive keeps trash for 30 days). Returns how many things were trashed. */
+  async function removeTrail(base) {
+    const root = await folderId();
+    let n = 0;
+    for (const q of [`name='${esc(base + ".json")}' and '${root}' in parents and trashed=false`, `name='${esc(base)}' and mimeType='application/vnd.google-apps.folder' and '${root}' in parents and trashed=false`]) {
+      const found = await call(`${API}?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`);
+      for (const f of found.files || []) { await call(`${API}/${f.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }); n++; }
+    }
+    return n;
+  }
+  /** A trail that is submitted no longer needs its working copy: move that one file to the Drive trash. */
+  async function removeDevice(id) { await call(`${API}/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }); }
   async function writeDevice(name, json) { await putFile(await devicesFolder(), name, json); }
 
   /** files = [{ name, json, done? }]. Calls onEach(index) after each one lands. */
@@ -344,5 +356,5 @@
     }
   }
 
-  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, tokenLeft, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, uploadPoiFiles, explain, listDevices, clearDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
+  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, tokenLeft, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, uploadPoiFiles, explain, listDevices, clearDevices, removeDevice, removeTrail, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
 })(self);

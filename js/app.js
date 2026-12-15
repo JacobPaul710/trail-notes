@@ -190,7 +190,7 @@
     }
     const was = state.view;
     state.view = view;
-    for (const v of ["areas", "area", "start", "card", "hall", "plan", "manager", "nearby", "poi", "bug", "faq"]) $(`view-${v}`).hidden = v !== view;
+    for (const v of ["areas", "area", "submitted", "start", "card", "hall", "plan", "manager", "nearby", "poi", "bug", "faq"]) $(`view-${v}`).hidden = v !== view;
     window.scrollTo(0, 0);
     let from = null;   // a tap on a card makes the next area or trail screen grow out of that card
     if (grow && (view === "area" || view === "card")) { if (Date.now() - grow.at < 2500) from = grow.rect; grow = null; }
@@ -357,6 +357,8 @@
   }
 
   const isWaiting = (c) => !!c.updatedAt && isFinished(c) && (!c.syncedAt || c.updatedAt > c.syncedAt);   // only trails you've finished (completed or marked not completed) go to Drive
+  /** Finished, synced to Drive, and waiting on the reviewers: shown on the Submitted screen until the sheet says Accepted or Rejected. */
+  const isSubmittedCard = (c) => !!c && !c.stub && isFinished(c) && !isWaiting(c) && !!c.syncedAt;
 
   // "Thu, 12-10-26 at 4:57 PM"
   const syncStamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, "0"); return `${d.toLocaleDateString("en-US", { weekday: "short" })}, ${z(d.getMonth() + 1)}-${z(d.getDate())}-${String(d.getFullYear()).slice(2)} at ${new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
@@ -544,7 +546,14 @@
     return wrap;
   }
   const fmtVal = (tab, s) => { const v = Number(s[tab.field]) || 0; return tab.unit === "mi" ? `${v.toLocaleString(undefined, { maximumFractionDigits: 2 })} mi` : tab.unit === "level" ? v.toFixed(1) : `${v}`; };
-  async function myStats() { return TN.board.computeStats(await db.all("areacards")); }
+  /** The Hall numbers come from the server's ledger (which the phone can't edit). A trail the ledger doesn't hold yet, or holds without its details, is added from this phone. Offline: this phone only. */
+  async function myStats() {
+    const local = await db.all("areacards");
+    let ledger = [];
+    try { if (navigator.onLine && TN.board.signedIn()) ledger = await TN.billing.ledgerCards(TN.board.api, TN.board.uid(), TN.board.fromDoc); } catch (e) { ledger = []; }
+    const full = new Set(ledger.filter((l) => l.finishedAt).map((l) => TN.billing.ledgerKey(l)));
+    return TN.board.computeStats([...ledger.filter((l) => l.finishedAt), ...local.filter((c) => !full.has(TN.billing.ledgerKey(c)))]);
+  }
 
   /** Send this scout's numbers (quietly). Needs a username, a Firebase sign-in and signal. */
   async function boardPush() {
@@ -790,6 +799,19 @@
     chip.classList.toggle("low", s.low && s.canStart); chip.classList.toggle("out", !s.canStart);
   }
   /** Quiet catch-up when there's signal: check the account, fetch the signed allowance, send finished trails to the ledger. */
+  /** Finished trails go to Drive only after the server's ledger has them. Returns the ones that may go; the rest wait for the next sync. */
+  async function ensureLedger(cards) {
+    const need = cards.filter(TN.billing.counts);
+    if (!need.length || !TN.board.ready()) return cards;
+    try {
+      if (navigator.onLine) {
+        if (!TN.board.signedIn() && drive.tokenValid() && drive.hasScope("openid")) await TN.board.signIn(drive.accessToken());
+        if (TN.board.signedIn()) await TN.billing.flushLedger(need, TN.board.api, TN.board.uid());
+      }
+    } catch (e) { /* those trails just wait */ }
+    return cards.filter((c) => !TN.billing.counts(c) || TN.billing.inLedger(c));
+  }
+
   async function billingSync() {
     try {
       if (!navigator.onLine || !TN.board.ready()) return;
@@ -1593,6 +1615,7 @@
         const mine = remote ? local.get(remote.key) : [...local.values()].find((c) => nameOf(c) === name);
         if (!mine && !remote) continue;
         if (remote && !state.areas.some((a) => a.id === remote.area)) continue;
+        if (mine && (mine.stub || isSubmittedCard(mine))) { if (f) await drive.removeDevice(f.id).catch(() => {}); continue; }   // submitted trails need no working copy: an old one is trashed so it can't bring the full trail back
         const merged = D.mergeCard(mine, remote);
         const mineChanged = !mine || !D.same(D.content(merged), D.content(mine));
         if (mineChanged) {
@@ -1648,7 +1671,12 @@
     if (ds.failed) { if (!quiet) notice(ds.failed.title, ds.failed.text); if (ds.failed.title !== "Device sync unsuccessful") return; }
     if (ds.notes.length && !quiet) notice("Device sync", ds.notes.join("\n\n"));
     const all = await db.all("areacards");
-    const todo = all.filter(isWaiting);
+    const waitingAll = all.filter(isWaiting);
+    const todo = await ensureLedger(waitingAll);
+    if (waitingAll.length > todo.length && !todo.length) {   // nothing may go yet: the server didn't take them
+      if (!quiet) notice("Not synced yet", "Trail Notes couldn't record your finished trails with the server. Check your signal and try again. Your trails are safe on this phone.");
+      return;
+    }
     if (!todo.length) {
       const offWaiting = ((await db.get("kv", "offpois")) || []).some((p) => !p.syncedAt);
       if (offWaiting) {
@@ -1787,6 +1815,30 @@
     show("area");
   }
 
+  /** One trail's row (a button) as it shows on a location's list or the Submitted screen. */
+  function trailRow(a, t, card) {
+    const p = progress(card, a);
+    const b = el("button", "trail-card");
+    b.type = "button";
+    if (card.status === "abandoned") b.classList.add("abandoned");
+    else if (card.status === "done") b.classList.add("done");
+    else if (p.unclear) b.classList.add("check");
+    else if (card.savedForLater) b.classList.add("inprogress");
+    const main = el("div", "trail-main");
+    main.append(el("strong", "", t.name));
+    let sub, subClass = "";
+    if (card.status === "abandoned") sub = `${OUTCOME_LABEL[card.outcome] || "Abandoned"}${card.abandonReason ? ` · ${card.abandonReason}` : ""}`;
+    else if (card.status === "done") sub = `Completed${p.waiting ? " · a recording still needs turning into text" : ""}`;
+    else if (p.unclear) { sub = plural(p.unclear, "answer to check", "answers to check"); subClass = "check"; }
+    else if (p.waiting) { sub = "A recording still needs turning into text"; subClass = "check"; }
+    else if (card.savedForLater) { sub = `In progress · ${p.answered} of ${p.total} answered`; subClass = "check"; }
+    else sub = `${t.date ? t.date + " · " : ""}${p.answered ? `${p.answered} of ${p.total} answered` : "not started"}`;
+    main.append(el("span", subClass, sub));
+    b.append(el("span", "num-badge", `#${t.number}`), main, card.status === "abandoned" ? ring({ ...p, answered: 0, unclear: 1, total: 1, abandoned: true }) : ring(p));
+    b.addEventListener("click", () => { grow = { rect: b.getBoundingClientRect(), at: Date.now() }; openCard(t.number); });
+    return b;
+  }
+
   function renderArea() {
     renderTimingStrip().catch(() => {});
     const a = state.area;
@@ -1794,33 +1846,88 @@
     $("area-sub").textContent = plural(a.trails.length, "trail", "trails");
     const list = $("card-list");
     list.textContent = "";
-    let finished = 0;
+    let finished = 0, submitted = 0;
     for (const t of a.trails) {
       const card = state.cards.get(t.number) || blankCard(a.id, t);
-      const p = progress(card, a);
       if (isFinished(card)) finished++;
-      const b = el("button", "trail-card");
-      b.type = "button";
-      if (card.status === "abandoned") b.classList.add("abandoned");
-      else if (card.status === "done") b.classList.add("done");
-      else if (p.unclear) b.classList.add("check");
-      else if (card.savedForLater) b.classList.add("inprogress");
-      const main = el("div", "trail-main");
-      main.append(el("strong", "", t.name));
-      let sub, subClass = "";
-      if (card.status === "abandoned") sub = `${OUTCOME_LABEL[card.outcome] || "Abandoned"}${card.abandonReason ? ` · ${card.abandonReason}` : ""}`;
-      else if (card.status === "done") sub = `Completed${p.waiting ? " · a recording still needs turning into text" : ""}`;
-      else if (p.unclear) { sub = plural(p.unclear, "answer to check", "answers to check"); subClass = "check"; }
-      else if (p.waiting) { sub = "A recording still needs turning into text"; subClass = "check"; }
-      else if (card.savedForLater) { sub = `In progress · ${p.answered} of ${p.total} answered`; subClass = "check"; }
-      else sub = `${t.date ? t.date + " · " : ""}${p.answered ? `${p.answered} of ${p.total} answered` : "not started"}`;
-      main.append(el("span", subClass, sub));
-      b.append(el("span", "num-badge", `#${t.number}`), main, card.status === "abandoned" ? ring({ ...p, answered: 0, unclear: 1, total: 1, abandoned: true }) : ring(p));
-      b.addEventListener("click", () => { grow = { rect: b.getBoundingClientRect(), at: Date.now() }; openCard(t.number); });
-      list.append(b);
+      if (card.stub) continue;   // accepted or rejected: only its tally is kept
+      if (isSubmittedCard(card)) { submitted++; continue; }   // lives on the Submitted screen
+      list.append(trailRow(a, t, card));
+    }
+    if (submitted) {
+      const row = el("button", "btn-ghost wide", `Submitted (${submitted})`); row.type = "button";
+      row.addEventListener("click", () => { renderSubmitted(); show("submitted"); });
+      list.append(row);
     }
     setBar("area-progress", a.trails.length ? finished / a.trails.length : 0);
     $("check-sheet").hidden = !a.sheetLink;
+  }
+
+  /** The Submitted screen: this location's trails that are with the reviewers. */
+  function renderSubmitted() {
+    const a = state.area;
+    $("submitted-back-name").textContent = a.name;
+    const list = $("submitted-list");
+    list.textContent = "";
+    let n = 0;
+    for (const t of a.trails) {
+      const card = state.cards.get(t.number);
+      if (!isSubmittedCard(card)) continue;
+      n++;
+      list.append(trailRow(a, t, card));
+    }
+    $("submitted-sub").textContent = plural(n, "trail", "trails");
+    if (!n) list.append(el("p", "confirm-text", "Nothing is waiting for review."));
+  }
+
+  /** Trails whose Drive files still need trashing (kept so it carries on if the Google sign-in has run out). */
+  async function queueDriveTrash(base) {
+    const q = (await db.get("kv", "drivetrash")) || [];
+    if (!q.includes(base)) await db.put("kv", [...q, base], "drivetrash");
+  }
+  async function drainDriveTrash() {
+    if (!navigator.onLine || !drive.tokenValid()) return;
+    const q = (await db.get("kv", "drivetrash")) || [];
+    if (!q.length) return;
+    const left = [];
+    for (let i = 0; i < q.length; i++) {
+      try { await drive.removeTrail(q[i]); } catch (e) { left.push(...q.slice(i)); break; }   // stop at the first problem; the rest wait
+    }
+    if (left.length !== q.length) await db.put("kv", left, "drivetrash");
+  }
+
+  /** Quiet check: when the sheet says Accepted or Rejected (any kind of rejected) for a submitted trail, the trail leaves the phone with its recordings. Its tally stays. Never runs without a readable sheet. */
+  async function reviewSubmitted() {
+    if (!navigator.onLine) return 0;
+    const D = TN.devsync;
+    await drainDriveTrash().catch(() => {});
+    const submitted = (await db.all("areacards")).filter(isSubmittedCard);
+    if (!submitted.length) return 0;
+    let n = 0;
+    for (const a of state.areas) {
+      const mine = submitted.filter((c) => c.area === a.id);
+      if (!mine.length || !a.sheetLink || !a.sheetTab) continue;
+      let rows;
+      try { rows = await fetchRows(a.sheetLink, a.sheetTab); } catch (e) { continue; }
+      if (parse.tabIsMissing(rows, a.sheetTab)) continue;
+      const results = D.reviewResults(rows);
+      const decided = mine.filter((c) => results.get(c.number));
+      const ok = new Set((await ensureLedger(decided)).map((c) => c.key));   // a trail leaves only once the server's ledger has it
+      for (const c of decided) {
+        const res = results.get(c.number);
+        if (!ok.has(c.key)) continue;
+        await queueDriveTrash(trailBase(a, c));
+        for (const r of await db.byCard(a.id, c.number)) await db.del("recordings", r.id);
+        await db.put("areacards", D.toStub(c, res));
+        n++;
+      }
+    }
+    if (n) {
+      await drainDriveTrash().catch(() => {});
+      state.cards = state.area ? new Map((await db.cardsIn(state.area.id)).map((c) => [c.number, c])) : state.cards;
+      if (state.view === "area") renderArea(); else if (state.view === "submitted") renderSubmitted(); else if (state.view === "areas") await renderAreas();
+    }
+    return n;
   }
 
   // ---------- New area / Add trails: paste or import ----------
@@ -2094,6 +2201,7 @@
       if (list) await pruneAreas(state.sheetLink, list);
       if (list) await countSheetTrails(state.sheetLink, list);
       if (list) await autoAddAreas(byHand);
+      if (list) await reviewSubmitted().catch((e) => TN.errlog && TN.errlog.add("review", e));
       state.sheetError = list ? "" : "It has no Locations tab. Use the Trail Template.";
       state.sheetCheckedAt = Date.now();
       db.put("kv", state.sheetAreas, "sheetAreas").catch(() => {});
@@ -4037,6 +4145,7 @@
 
     $("new-area").addEventListener("click", () => openStart("new"));
     $("add-trails").addEventListener("click", () => openStart("add"));
+    $("submitted-back").addEventListener("click", () => { renderArea(); show("area"); });
     $("area-back").addEventListener("click", async () => { if (state.saveDesc) await state.saveDesc(); await renderAreas(); show("areas"); });
     $("start-back").addEventListener("click", async () => {
       if (state.back === "area") show("area");

@@ -77,3 +77,21 @@ test("credits: minimum order is $10", () => {
   assert.equal(Bi.shortBy(Bi.orderSummary(packs, { p10: 1 }), 1000), 0);
   assert.equal(Bi.dollars(400), "$4");
 });
+
+test("ledger entry keeps what credits and the Hall need, and turns back into a finished trail", () => {
+  const c = { status: "done", area: "a1", number: 7, finishedAt: 1700000000000, miles: 4.5, pois: [{}, {}], answers: { level: { status: "answered", value: "Level 3" } } };
+  const f = Bi.ledgerFields(c);
+  assert.equal(f.finishedAt.integerValue, "1700000000000");
+  assert.equal(f.miles.doubleValue, 4.5);
+  assert.equal(f.poiCount.integerValue, "2");
+  assert.equal(f.level.integerValue, "3");
+  const back = Bi.fromLedger({ area: "a1", number: 7, finishedAt: 1700000000000, miles: 4.5, poiCount: 2, level: 3, outcome: "" });
+  assert.equal(back.status, "done");
+  assert.equal(Bi.counts(back), true);
+  assert.equal(Bi.ledgerKey(back), Bi.ledgerKey(c));
+  const stats = require("../js/board.js") && globalThis.TN.board.computeStats([back]);
+  assert.equal(stats.trails, 1);
+  assert.equal(stats.miles, 4.5);
+  assert.equal(stats.pois, 2);
+  assert.equal(stats.avgLevel, 3);
+});

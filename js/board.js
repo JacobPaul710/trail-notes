@@ -28,7 +28,7 @@
       miles += m;
       if (m > longest) longest = m;
       if (new Date(c.finishedAt).getFullYear() === SEASON) season++;
-      pois += (c.pois || []).length;
+      pois += c.poiCount != null ? c.poiCount : (c.pois || []).length;
       const lv = c.answers && c.answers.level && c.answers.level.status === "answered" ? parseInt(String(c.answers.level.value).replace(/\D/g, ""), 10) : 0;
       if (lv > 0) { levelSum += lv; levelN++; }
       // The week starts Monday and stops at the month's end, so a week can never beat its month.

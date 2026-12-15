@@ -69,5 +69,19 @@
   /** For telling whether two copies hold the same information (the last-changed time doesn't count). */
   const content = (card) => { const c = forDrive(card || {}); delete c.updatedAt; return c; };
 
-  (root.TN = root.TN || {}).devsync = { mergeCard, mergeAreas, mergeAnswers, mergeSegments, forDrive, content, same };
+  /** The sheet's word for a reviewed trail: "Accepted", or "Rejected" / "Rejected by Onyx" (any ending). Anything else (Tracked, blank...) is not decided yet. */
+  const statusResult = (v) => { const t = String(v || "").trim(); return /^accepted/i.test(t) ? "accepted" : /^rejected/i.test(t) ? "rejected" : ""; };
+  /** A trail tab's rows (header first; column A is the number, column D the status) -> Map of trail number -> "accepted" | "rejected". */
+  function reviewResults(rows) {
+    const out = new Map();
+    for (const r of (rows || []).slice(1)) {
+      const n = parseInt(String(r[0] || "").replace("#", ""), 10), res = statusResult(r[3]);
+      if (n > 0 && res) out.set(n, res);
+    }
+    return out;
+  }
+  /** What stays on the phone once a trail is reviewed: just enough for trail credits, the Hall totals and the done counts. Answers, recordings, notes and photos go. */
+  const toStub = (c, result) => ({ key: c.key, area: c.area, number: c.number, name: c.name, status: c.status, outcome: c.outcome, finishedAt: c.finishedAt, updatedAt: c.updatedAt, syncedAt: c.syncedAt, miles: c.miles, poiCount: (c.pois || []).length, answers: c.answers && c.answers.level ? { level: c.answers.level } : {}, stub: true, result });
+
+  (root.TN = root.TN || {}).devsync = { statusResult, reviewResults, toStub, mergeCard, mergeAreas, mergeAnswers, mergeSegments, forDrive, content, same };
 })(typeof self !== "undefined" ? self : globalThis);

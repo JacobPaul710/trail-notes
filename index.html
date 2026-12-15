@@ -97,7 +97,7 @@
     </div>
   </div>
   <div class="drawer-foot">
-    <span class="ver-wrap"><span id="app-version">Trail Notes v0.74.84</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
+    <span class="ver-wrap"><span id="app-version">Trail Notes v0.74.85</span><button type="button" class="ver-hit" aria-label="Check for updates"></button></span>
     <span>© 2026–2027 Scout Smarter LLC<br>All rights reserved.</span>
     <span class="drawer-note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a></span>
   </div>
@@ -190,6 +190,17 @@
 </section>
 
 <!-- ========== Start an area / add trails: paste or import ========== -->
+<section id="view-submitted" class="view" hidden>
+  <header class="top">
+    <button type="button" id="submitted-back" class="back-btn" aria-label="Back to trails"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="submitted-back-name">Trails</span></button>
+    <div class="card-title"><strong>Submitted</strong><span id="submitted-sub"></span></div>
+  </header>
+  <div class="page">
+    <p class="confirm-text">These trails are with the reviewers. Each one leaves your phone, recordings included, once it's accepted or rejected.</p>
+    <div id="submitted-list" class="card-list"></div>
+  </div>
+</section>
+
 <section id="view-start" class="view" hidden>
   <header class="top">
     <button type="button" id="start-back" class="icon-btn" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>

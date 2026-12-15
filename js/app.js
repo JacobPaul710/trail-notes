@@ -376,7 +376,7 @@
     if (!drive.linked()) {
       title.textContent = "Sync unavailable";
       dot.className = "link-dot";
-      $("sync-sub").textContent = "No Google account found.";
+      $("sync-sub").textContent = on ? "No Google account found." : "Device is offline.";
       btn.textContent = "Sign in";
       btn.disabled = !on;
     } else if (state.syncError) {
@@ -417,7 +417,8 @@
       if (!drive.linked()) g.textContent = "Not signed in.";
       else if (drive.account()) { g.append(Object.assign(document.createElement("span"), { className: "acct-lead", textContent: "Signed in as" }), Object.assign(document.createElement("strong"), { className: "acct", textContent: (drive.account() || "").replace(/^./, (c) => c.toUpperCase()) })); }
       else g.textContent = "Signed in.";
-      $("drawer-signout").hidden = !drive.linked();
+      const acct = TN.account.cached();
+      $("drawer-signout").hidden = !drive.linked() && !(acct && acct.status === "active");   // also there when only the app account is signed in, so you can always get back to Welcome
     }
   }
 
@@ -1470,6 +1471,19 @@
     all = all || (await db.all("areacards"));
     const any = all.some((c) => !!c.updatedAt && isFinished(c));
     notice(any ? "Up to date" : "Nothing to sync", any ? "All completed trails synced." : "No completed trails found.");
+  }
+
+  /** Keeps the Google login fresh without anyone noticing: when it is about to run out (or has) and there is signal, it is renewed quietly from Home. No pop-ups. Offline, or if Google says no, nothing is shown and the trails stay open. */
+  function autoRenew() {
+    try {
+      if (document.body.classList.contains("gated") || state.view !== "areas") return;
+      if (!navigator.onLine || !drive.linked() || !drive.account()) return;
+      if (drive.tokenLeft() > 10 * 60000) return;
+      if (Date.now() - Number(localStorage.getItem("tn-renew-at") || 0) < 10 * 60000) return;   // not more than once in 10 minutes
+      localStorage.setItem("tn-renew-at", String(Date.now()));
+      sessionStorage.setItem("tn-quiet-sync", "1"); sessionStorage.setItem("tn-auto-renew", "1");
+      drive.signIn(false, true);
+    } catch (e) { /* ignore */ }
   }
 
   async function runSync(quiet, tapped) {
@@ -4156,7 +4170,7 @@
     $("poi-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
     $("hall-open").addEventListener("click", () => { hall.inProfile = false; $("hall-back").querySelector("span").textContent = "Home"; setDrawer(false); applyHallTheme(); show("hall"); renderHall(); });
     $("hall-back").addEventListener("click", () => { if (hall.inProfile) hallBoard(); else show("areas"); });   // from a profile, Back returns to the board
-    $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); toast("Signed out of Google."); });
+    $("drawer-signout").addEventListener("click", async () => { drive.signOut(); TN.board.signOut(); TN.account.forget(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } setDrawer(false); await renderSync(); await enforceAccount(); });   // the app account goes too: back to Welcome
     const back = drive.handleReturn();
     if (back === "signed-in") { TN.board.signOut(); try { localStorage.removeItem("tn-board-name"); } catch (e) { /* ignore */ } }
     renderNet();
@@ -4202,20 +4216,26 @@
     if (toHall && back) { sessionStorage.removeItem("tn-hall-return"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); applyHallTheme(); show("hall"); renderHall(); }
     if (back === "signed-in") {
       const renewed = sessionStorage.getItem("tn-quiet-sync") === "1";   // a quiet renewal from Sync: no pop-up
+      const auto = sessionStorage.getItem("tn-auto-renew") === "1"; sessionStorage.removeItem("tn-auto-renew");   // renewed by the app itself: stays quiet all the way
       sessionStorage.removeItem("tn-quiet-sync");
       const creating = document.body.classList.contains("gated");   // signing in only to create the account: no pop-up, and no sync (it would ask for POI photos)
       drive.fetchAccount().catch(() => {}).then(() => {
         if (creating) return null;
         if (!toHall && !renewed) { const who = (drive.account() || "").replace(/^./, (c) => c.toUpperCase()); notice("Successfully signed in", who ? `Signed in to Google as ${who}` : "Signed in to Google.", undefined, undefined, true); }
         return renderSync();
-      }).then(() => { if (!creating) runSync(false); });
+      }).then(() => { if (!creating) runSync(auto); });
     }
+    else if (back.startsWith("error:") && sessionStorage.getItem("tn-auto-renew")) { sessionStorage.removeItem("tn-auto-renew"); sessionStorage.removeItem("tn-quiet-sync"); }   // the app's own quiet renewal didn't work: say nothing, try again later
     else if (back.startsWith("error:") && sessionStorage.getItem("tn-quiet-sync")) { sessionStorage.removeItem("tn-quiet-sync"); drive.signIn(true); }   // the quiet renewal didn't work: ask properly
     else if (back.startsWith("error:")) toast(`Google sign-in didn't work (${back.slice(6)}).`);
     else if (drive.tokenValid() && navigator.onLine) {   // already signed in: send what's waiting
       if (!drive.account()) drive.fetchAccount().then(() => renderSync());
       runSync(true);
     }
+    autoRenew();
+    window.addEventListener("online", autoRenew);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") autoRenew(); });
+    setInterval(autoRenew, 60000);
 
     if ("serviceWorker" in navigator) {
       // When an update finishes installing, reload once so the new version shows right away.

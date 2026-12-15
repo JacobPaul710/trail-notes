@@ -75,6 +75,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .brand-name { font-size: 19px; font-weight: 700; color: var(--accent); flex: 1; }
 .brand-icon { height: 34px; width: 34px; display: block; flex-shrink: 0; margin-right: 8px; border-radius: 8px; }
+.brand-glass { height: 28px; width: auto; display: block; flex-shrink: 0; margin-right: 8px; }
+.brand-name:has(> .brand-glass) { display: inline-flex; align-items: center; justify-content: center; }
 .brand-mark { width: 26px; height: 26px; stroke: var(--accent); stroke-width: 1.6; }
 .icon-btn { width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; border-radius: 10px; cursor: pointer; flex-shrink: 0; }
 .icon-btn:active { background: var(--accent-soft); }

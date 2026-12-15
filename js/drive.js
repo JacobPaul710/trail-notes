@@ -27,6 +27,7 @@
     try { return JSON.parse(get(KEY) || "null"); } catch (e) { return null; }
   }
   const tokenValid = () => { const t = stored(); return !!(t && t.token && t.exp > Date.now() + 120000); };
+  const tokenLeft = () => { const t = stored(); return t && t.token ? t.exp - Date.now() : 0; };   // ms until the Google pass runs out (0 if none)
   const accessToken = () => { const t = stored(); return t && t.token && tokenValid() ? t.token : ""; };
   const linked = () => get(LINKED) === "1";
   const hasScope = (w) => { const t = stored(); return !!(t && new RegExp(`(^|\\s)${w}(\\s|$)`).test(t.scope || "")); };
@@ -337,5 +338,5 @@
     }
   }
 
-  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, uploadPoiFiles, explain, listDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
+  (root.TN = root.TN || {}).drive = { linked, hasScope, tokenValid, tokenLeft, accessToken, signIn, handleReturn, signOut, upload, uploadPhotos, uploadPoiFiles, explain, listDevices, readDevice, writeDevice, canEditSheets, markStatus, vehicleOptions, redirectUri, fetchAccount, account, folderUrl };
 })(self);

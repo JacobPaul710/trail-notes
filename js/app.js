@@ -374,9 +374,9 @@
     const title = $("sync-title");
     const done = all.filter((c) => !!c.updatedAt && isFinished(c)).length;
     if (!drive.linked()) {
-      title.textContent = "No Google account found.";
+      title.textContent = "Sync unavailable";
       dot.className = "link-dot";
-      $("sync-sub").textContent = "";
+      $("sync-sub").textContent = "No Google account found.";
       btn.textContent = "Sign in";
       btn.disabled = !on;
     } else if (state.syncError) {

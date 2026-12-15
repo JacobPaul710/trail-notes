@@ -16,16 +16,18 @@ service cloud.firestore {
     }
     match /accounts/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || isManager());
-      // Registering: your own account, active, with your name, your verified email and the terms accepted.
+      // Registering: your own account, active, with your name, your phone number, your verified email and the terms accepted.
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.status == 'active'
         && request.resource.data.first is string && request.resource.data.first.size() > 0 && request.resource.data.first.size() <= 40
         && request.resource.data.last is string && request.resource.data.last.size() > 0 && request.resource.data.last.size() <= 40
         && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.phone is string && request.resource.data.phone.size() >= 8 && request.resource.data.phone.size() <= 16
         && request.resource.data.termsAt is number;
       // You can fix your own name and report your own activity (last opened, version, minutes, which only go up); only a manager can change status.
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['first', 'last', 'lastOpenAt', 'appVersion', 'activeMinutes'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['first', 'last', 'phone', 'lastOpenAt', 'appVersion', 'activeMinutes'])
+        && (!('phone' in request.resource.data) || (request.resource.data.phone is string && request.resource.data.phone.size() >= 8 && request.resource.data.phone.size() <= 16))
         && (!('activeMinutes' in request.resource.data) || request.resource.data.activeMinutes >= resource.data.get('activeMinutes', 0));
       allow update: if isManager()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt'])

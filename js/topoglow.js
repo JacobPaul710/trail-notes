@@ -3,27 +3,17 @@
 // Never more than two lines alive at once; off when the phone has Reduce Motion on, and paused while the app is in the background.
 (function (root) {
   const NS = "http://www.w3.org/2000/svg";
-  const FADE_S = 5, MAX_ALIVE = 2, MIN_PX = 150, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
+  const FADE_S = 5, MAX_PHONE = 2, MIN_PX = 150, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
   const hosts = [];   // { box, lines, act, last, used }
   let lines = null, raf = 0;
   // The picture is one square tile, 1200px on a phone. On a big screen (a desktop monitor) it is scaled up to cover the whole screen, so the lines run across all of it. The CSS mask-size uses the same rule.
   const tile = () => Math.max(1200, innerWidth, innerHeight);
 
+  const maxAlive = () => (innerWidth >= 1100 ? 4 : MAX_PHONE);   // a big screen can hold a few more glowing lines
+
   const reduced = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 
   const sideOf = (pt) => { const W = Math.min(innerWidth, tile()), H = Math.min(innerHeight, tile()), d = { L: pt[0], R: W - pt[0], T: pt[1], B: H - pt[1] }; return Object.keys(d).sort((a, b) => d[a] - d[b])[0]; };   // which edge of the screen a point is nearest to
-
-  /** The picture's lines are short straight pieces; the light runs along a rounded copy of each, so it glides round the corners instead of snapping. */
-  function smooth(d) {
-    const P = [], re = /(-?\d+(?:\.\d+)?)[\s,]+(-?\d+(?:\.\d+)?)/g; let m;
-    while ((m = re.exec(d))) P.push([+m[1], +m[2]]);
-    if (P.length < 3) return d;
-    const f = (n) => Math.round(n * 10) / 10, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    let o = `M${f(P[0][0])} ${f(P[0][1])}`, q = mid(P[0], P[1]);
-    o += ` L${f(q[0])} ${f(q[1])}`;
-    for (let i = 1; i < P.length - 1; i++) { q = mid(P[i], P[i + 1]); o += ` Q${f(P[i][0])} ${f(P[i][1])} ${f(q[0])} ${f(q[1])}`; }
-    return o + ` L${f(P[P.length - 1][0])} ${f(P[P.length - 1][1])}`;
-  }
 
   /** The long lines that cross the screen, read from the same topo picture the background uses. */
   function pickLines() {
@@ -39,9 +29,8 @@
       probe.setAttribute("viewBox", `0 0 ${SRC} ${SRC}`); probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden";
       document.body.append(probe);
       for (const p of doc.querySelectorAll("path")) {
-        for (const d0 of (p.getAttribute("d") || "").split(/(?=M)/)) {   // each path holds many separate lines
-          if (d0.length < 40) continue;
-          const d = smooth(d0);
+        for (const d of (p.getAttribute("d") || "").split(/(?=M)/)) {   // each path holds many separate lines
+          if (d.length < 40) continue;
           const q = document.createElementNS(NS, "path"); q.setAttribute("d", d); probe.append(q);
           const L = q.getTotalLength(), N = Math.max(20, Math.min(500, Math.ceil(L / 5)));
           let first = -1, last = -1, inside = 0;
@@ -58,7 +47,7 @@
           const visPx = (last - first) / N * L * k;   // how much of this line is on the screen, in pixels
           if (visPx >= MIN_PX) {
             const pts = []; for (let j = 0; j <= 8; j++) { const pt = q0.getPointAtLength(L * (first + (last - first) * j / 8) / N); pts.push([pt.x * k, pt.y * k]); }   // where the light is, along the way (in pixels)
-            lines.push({ d, sideA: sideOf(pts[0]), sideB: sideOf(pts[8]), len: L, A: L * first / N, B: L * last / N, a: first / N * 100, b: last / N * 100, secs: Math.max(8, Math.min(22, visPx / SPEED)), pts });
+            lines.push({ d, sideA: sideOf(pts[0]), sideB: sideOf(pts[8]), len: L, A: L * first / N, B: L * last / N, a: first / N * 100, b: last / N * 100, secs: Math.max(8, Math.min(22, visPx / (SPEED * T / 1200))), pts });
           }
         }
       }
@@ -175,7 +164,7 @@
       // A line counts as done the moment it reaches the edge; its fade-out doesn't hold anything up. Up to two lines travel at once,
       // and the second one starts when the first is a quarter to two-fifths of the way across, so they never start together.
       const moving = s.act.filter((a) => t - a.t0 < a.secs), lead = moving[moving.length - 1];
-      const ready = !lead || (moving.length < MAX_ALIVE && t - lead.t0 >= lead.secs * lead.frac);
+      const ready = !lead || (moving.length < maxAlive() && t - lead.t0 >= lead.secs * lead.frac);
       if (ready && (!moving.length || t - s.last >= 1.5)) {
         const i = pickNext(s, t);
         if (i >= 0) { s.used.push(i); if (s.used.length > 4) s.used.shift(); s.act.push({ i, t0: t, frac: 0.25 + Math.random() * 0.15, secs: s.lines[i].secs * (0.85 + Math.random() * 0.3) }); s.last = t; }

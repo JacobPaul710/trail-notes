@@ -955,6 +955,7 @@
     if (r.state !== "none") { put(note(TN.account.blockedText(r.state))); return false; }
     const [lf, first] = field("First name", "text", ""); first.autocomplete = "given-name";
     const [ll, last] = field("Last name", "text", ""); last.autocomplete = "family-name";
+    const [lp, phone] = field("Phone number", "tel", "", "(555) 555-5555"); phone.autocomplete = "tel"; phone.inputMode = "tel";
     const agree = el("label", "agree-row"); const cb = el("input"); cb.type = "checkbox";
     const links = el("span"); links.append("I agree to the ");
     const t = el("a", "", "Terms of Service"); t.href = "terms.html"; t.target = "_blank"; t.rel = "noopener";
@@ -964,10 +965,11 @@
     go.addEventListener("click", async () => {
       msg.textContent = "";
       if (TN.account.nameProblem(first.value) || TN.account.nameProblem(last.value)) { msg.textContent = "Enter your first and last name."; return; }
+      if (TN.account.phoneProblem(phone.value)) { msg.textContent = TN.account.phoneProblem(phone.value); return; }
       if (!cb.checked) { msg.textContent = "Agree to the Terms and Privacy Policy to continue."; return; }
       go.disabled = true;
       try {
-        const bad = await TN.account.register({ first: first.value, last: last.value, email: drive.account() });
+        const bad = await TN.account.register({ first: first.value, last: last.value, email: drive.account(), phone: phone.value });
         if (bad) { msg.textContent = bad; go.disabled = false; return; }
         // A quiet heads-up to support that someone new registered (the relay emails it).
         try { TN.errlog.sendReport(($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0], "New account", `${first.value.trim()} ${last.value.trim()} registered (${drive.account() || "no email"})`, () => ({ screen: "sign-up" })); } catch (e) { /* ignore */ }
@@ -975,10 +977,14 @@
         retry();
       } catch (e) { msg.textContent = e.message || "Couldn't create your account."; go.disabled = false; }
     });
-    const card = el("div", hall ? "" : "plan-card center"); card.append(lf, ll, agree, go, msg);
-    const head = el(hall ? "div" : "h2", hall ? "hall-title" : "", hall ? "~ Hall of Scouts ~" : "Create your account");
-    const wasSignIn = false;
-    put(head, el("p", hall ? "hall-msg" : "plan-sub", (wasSignIn ? "We couldn't find an account for this Google account yet. Create one to continue." : document.body.classList.contains("gated") ? "Create your account to use Trail Notes. You only need to do this once." : "Create your account to use the Hall, Plan a trip and Nearby scouts. You only do this once.")), card);
+    const cancel = el("button", hall ? "hall-btn alt" : "btn-ghost", "Cancel"); cancel.type = "button";
+    cancel.addEventListener("click", () => {
+      if (document.body.classList.contains("gated")) { drive.signOut(); TN.board.signOut(); TN.account.forget(); enforceAccount(); }   // not signing up after all: back to Welcome
+      else show("areas");
+    });
+    const card = el("div", hall ? "" : "plan-card center"); card.append(lf, ll, lp, agree, go, msg, cancel);
+    const head = el(hall ? "div" : "h2", hall ? "hall-title" : "", hall ? "~ Hall of Scouts ~" : "Finish setting up your account");
+    put(...(hall ? [head, el("p", "hall-msg", "Create your account to use the Hall, Plan a trip and Nearby scouts. You only do this once."), card] : [head, card]));
     return false;
   }
   const num = (v) => { const n = Number(String(v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };

@@ -40,11 +40,22 @@
 
   const nameProblem = (n) => (String(n || "").trim().length >= 1 && String(n).trim().length <= 40 ? "" : "Enter your first and last name.");
 
+  /** Phone as digits with a leading +. A 10-digit US number gets +1. Returns "" when it isn't a usable number. */
+  function normalizePhone(v) {
+    const raw = String(v || "").trim(), d = raw.replace(/\D/g, "");
+    if (raw.startsWith("+")) return d.length >= 8 && d.length <= 15 ? "+" + d : "";
+    if (d.length === 10) return "+1" + d;
+    if (d.length === 11 && d[0] === "1") return "+" + d;
+    return "";
+  }
+  const phoneProblem = (v) => (normalizePhone(v) ? "" : "Enter a phone number we can reach you at.");
+
   /** Create the account. Returns "" on success, or the reason. */
-  async function register({ first, last, email }) {
+  async function register({ first, last, email, phone }) {
     if (nameProblem(first) || nameProblem(last)) return "Enter your first and last name.";
+    if (phoneProblem(phone)) return phoneProblem(phone);
     const now = Date.now();
-    const fields = B().toFields({ first: first.trim(), last: last.trim(), email: String(email || "").toLowerCase(), status: "active", termsAt: now, termsVersion: TERMS_VERSION, createdAt: now });
+    const fields = B().toFields({ first: first.trim(), last: last.trim(), email: String(email || "").toLowerCase(), phone: normalizePhone(phone), status: "active", termsAt: now, termsVersion: TERMS_VERSION, createdAt: now });
     const res = await B().api(`accounts/${B().uid()}?currentDocument.exists=false`, { method: "PATCH", body: JSON.stringify({ fields }) });
     if (res.status === 409 || res.status === 412) return "";   // already created (a retry)
     if (!res.ok) return "Couldn't create your account. Try again.";
@@ -120,5 +131,5 @@
   const blockedText = (state) => state === "removed" ? "This account has been removed. Contact support if you think this is a mistake."
     : "This account is suspended. Contact support if you think this is a mistake.";
 
-  (root.TN = root.TN || {}).account = { TERMS_VERSION, cached, check, register, removeMine, list, setStatus, nameProblem, blockedText, forget, trackActive, touch, activityText };
+  (root.TN = root.TN || {}).account = { TERMS_VERSION, cached, check, register, removeMine, phoneProblem, list, setStatus, nameProblem, blockedText, forget, trackActive, touch, activityText };
 })(self);

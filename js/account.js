@@ -34,7 +34,13 @@
     if (!B().signedIn()) throw new Error("Sign in with Google first.");
     // The Hall name, the Hall entry and the Nearby entry go with the account, so starting over really starts from nothing. (They need the account to still exist, so they go first.)
     const uid = B().uid();
-    const gone = async (path) => { const r = await B().api(path, { method: "DELETE" }); if (r.status === 403) throw new Error("The database rules don't allow deleting yet. Publish the updated rules first."); };
+    // Look first: deleting a document that isn't there is refused by the rules, and there is nothing to delete anyway.
+    const gone = async (path) => {
+      const look = await B().api(path);
+      if (look.status === 404) return;
+      const r = await B().api(path, { method: "DELETE" });
+      if (r.status === 403) throw new Error("The database rules don't allow deleting yet. Publish the updated rules first.");
+    };
     const mine = await B().me().catch(() => null);
     if (mine && mine.username) await gone(`usernames/${String(mine.username).toLowerCase()}`);
     await gone(`scouts/${uid}`); await gone(`nearbyContact/${uid}`); await gone(`nearby/${uid}`);
@@ -125,6 +131,23 @@
       return true;
     } catch (e) { return false; }
   }
+  /** "Online" for managers: the app has the screen open. While it is open it tells the database every 45 seconds; closed or hidden, it says 0. */
+  let beatT = 0;
+  async function beat(on) {
+    const c = read();
+    if (!c || c.status !== "active" || !B().signedIn() || !navigator.onLine) return;
+    try { await B().api(`accounts/${B().uid()}?updateMask.fieldPaths=seenAt&currentDocument.exists=true`, { method: "PATCH", body: JSON.stringify({ fields: B().toFields({ seenAt: on ? Date.now() : 0 }) }) }); } catch (e) { /* quiet */ }
+  }
+  function trackPresence(doc) {
+    const sync = () => {
+      clearInterval(beatT);
+      if (doc.visibilityState === "visible") { beat(true); beatT = setInterval(() => beat(true), 45000); }
+      else beat(false);
+    };
+    doc.addEventListener("visibilitychange", sync);
+    sync();
+  }
+  const isOnline = (a) => !!a && Number(a.seenAt) > 0 && Date.now() - Number(a.seenAt) < 100000;
   const pad = (n) => String(n).padStart(2, "0");
   /** "Last opened 12-13-2026 · v0.74.0 · 4 h 20 min total" */
   function activityText(a) {
@@ -137,5 +160,5 @@
   const blockedText = (state) => state === "removed" ? "This account has been removed. Contact support if you think this is a mistake."
     : "This account is suspended. Contact support if you think this is a mistake.";
 
-  (root.TN = root.TN || {}).account = { TERMS_VERSION, cached, check, register, removeMine, phoneProblem, list, setStatus, nameProblem, blockedText, forget, trackActive, touch, activityText };
+  (root.TN = root.TN || {}).account = { TERMS_VERSION, cached, check, register, removeMine, phoneProblem, list, setStatus, nameProblem, blockedText, forget, trackActive, trackPresence, isOnline, touch, activityText };
 })(self);

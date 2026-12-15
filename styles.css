@@ -75,7 +75,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .brand-name { font-size: 19px; font-weight: 700; color: var(--accent); flex: 1; }
 .brand-icon { height: 34px; width: 34px; display: block; flex-shrink: 0; margin-right: 8px; border-radius: 8px; }
-.brand-glass { height: 28px; width: auto; display: block; flex-shrink: 0; margin-right: 8px; }
+.brand-glass { height: 34px; width: auto; display: block; flex-shrink: 0; margin-right: 8px; }
 .brand-name:has(> .brand-glass) { display: inline-flex; align-items: center; justify-content: center; }
 .brand-mark { width: 26px; height: 26px; stroke: var(--accent); stroke-width: 1.6; }
 .icon-btn { width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; border-radius: 10px; cursor: pointer; flex-shrink: 0; }
@@ -953,7 +953,8 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .auth-welcome .remember-row input:checked { border-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.4 6.4l2.6 2.6 4.8-5.6'/%3E%3C/svg%3E"); }
 .auth-welcome .remember-row input:active { transform: scale(.9); }
 .auth-welcome .remember-row input:focus-visible { outline: 2px solid rgba(255,255,255,.5); outline-offset: 2px; }
-.auth-welcome .tw-logo { width: 137px; height: 108px; border-radius: 0; transform: translateY(16px); }
+.auth-welcome .tw-logo, .tour-welcome .tw-logo { width: 137px; height: 108px; border-radius: 0; transform: translateY(16px); }
+.tour-welcome:not(.auth-welcome) .tw-sub { margin-top: 14px; }
 
 /* Welcome screensaver: hold to clear everything but the glowing lines, tap to bring it back */
 .auth-welcome { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -969,3 +970,15 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .auth-welcome.saver { opacity: 0; transition: opacity .35s ease; z-index: 320; }
 .auth-welcome.saver.in { opacity: 1; }
 #view-areas .page { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* Manager > Manage accounts: a light next to each name. Green = the app is open right now, red = it is not. */
+.acct-name { display: flex; align-items: center; gap: 9px; }
+.presence { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.presence.on { background: #3ddc84; box-shadow: 0 0 6px 1px rgba(61,220,132,.75), 0 0 14px rgba(61,220,132,.4); }
+.presence.off { background: #e5484d; box-shadow: 0 0 6px 1px rgba(229,72,77,.6); }
+.drawer .brand-glass { height: 40px; }
+
+/* Nearby scouts: green = live on the map, yellow = picked but not saved yet. Going offline needs a status: it turns red until one is chosen. */
+.seg button.pending { border-color: #e8a33d; background: color-mix(in srgb, #e8a33d 14%, transparent); font-weight: 700; }
+.plan-status .req { color: #e5484d; }
+.seg.need button { border-color: #e5484d; color: #e5484d; }

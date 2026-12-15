@@ -12,7 +12,9 @@
     return ctx;
   }
   // note(frequency, start s, length s, wave, loudness, optional end frequency)
+  const isMuted = () => { try { return localStorage.getItem("tn-muted") === "1"; } catch (e) { return false; } };
   function note(f, at, len, type, gain, f2) {
+    if (isMuted()) return;
     const c = ac(); if (!c) return;
     const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
     o.type = type; o.frequency.setValueAtTime(f, t);
@@ -39,6 +41,8 @@
   const stopBeeps = sounds.micStop;
   sounds.micStop = () => { stopBeeps(); setTimeout(ambient, 900); };   // after the recording ends
   sounds.ambient = ambient;
+  sounds.muted = isMuted;
+  sounds.setMuted = (m) => { try { localStorage.setItem("tn-muted", m ? "1" : "0"); } catch (e) { /* ignore */ } };
   (window.TN = window.TN || {}).sounds = sounds;
   document.addEventListener("click", (e) => {
     const t = e.target && e.target.closest && e.target.closest("button, a[href], select, summary, [role=radio], [role=switch], .check-row");

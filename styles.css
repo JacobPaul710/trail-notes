@@ -692,7 +692,9 @@ select.vehicle-warn { border: 2px solid var(--zone-c); background: color-mix(in 
 #view-poi input[type="text"] { width: 100%; }
 #view-poi .page { padding-top: 10px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }   /* tighter, so the whole form fits a phone screen without scrolling */
 #view-poi .small-label { margin-top: 6px; }
-#view-poi textarea { min-height: 76px; }
+#view-poi textarea { min-height: 103px; }
+#view-poi .plan-box { flex: 1; }   /* the form fills the screen, so View POIs sits at the bottom */
+#view-poi .plan-box > .btn-ghost.wide { margin-top: auto; }
 #view-poi .confirm-row { margin-top: 8px; }
 #view-poi .confirm-row .btn-primary, #view-poi .confirm-row .btn-ghost { flex: 1; }
 #view-poi .confirm-row .btn-primary, #view-poi .confirm-row .btn-ghost { min-height: 52px; }

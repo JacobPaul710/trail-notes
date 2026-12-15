@@ -229,9 +229,9 @@
   // A pop-up with only an OK button. If one is already up, the next one waits its turn, so nothing
   // ever replaces a pop-up before OK is pressed.
   const noticeQueue = [];
-  function notice(title, message, extra, onClose) {
+  function notice(title, message, extra, onClose, bw) {
     const up = !$("sheet-wrap").hidden && $("sheet-body").dataset.notice === "1";
-    if (up) { noticeQueue.push([title, message, extra, onClose]); return; }
+    if (up) { noticeQueue.push([title, message, extra, onClose, bw]); return; }
     const body = el("div");
     body.dataset.notice = "1";
     if (message) body.append(typeof message === "string" ? el("p", "confirm-text", message) : message);   // plain text, or ready-made content
@@ -247,6 +247,7 @@
     row.append(ok);
     body.append(row);
     openSheet(title, body, { noClose: true, center: true });   // centered, and only OK closes it
+    if (bw) $("sheet-wrap").classList.add("bw");   // black and white, whatever the theme
   }
 
   function driveLink(label) {
@@ -1470,6 +1471,7 @@
 
   async function runSync(quiet, tapped) {
     if (state.syncing) return;
+    if (document.body.classList.contains("gated")) return;   // no account yet: nothing syncs, no pop-ups, until the account exists
     if (!navigator.onLine) { if (!quiet) notice("Device is offline", "Sync when you have signal."); return; }
     if (!drive.tokenValid()) {
       if (quiet) return;
@@ -3635,7 +3637,7 @@
   function closeSheet() {
     closeWheel();
     $("sheet-wrap").hidden = true;
-    $("sheet-wrap").classList.remove("center");
+    $("sheet-wrap").classList.remove("center", "bw");   // black-and-white pop-ups go back to the theme once closed
     processing = null;
     if (sheetReturn && sheetReturn.focus) sheetReturn.focus({ preventScroll: true });
   }
@@ -4181,8 +4183,8 @@
     let wanted = ""; try { wanted = localStorage.getItem("tn-updating") || ""; localStorage.removeItem("tn-updating"); } catch (e) { /* ignore */ }
     if (wanted) {
       const now = ((String($("app-version").textContent).match(/\d+\.\d+\.\d+/) || [""])[0]);
-      if (now === wanted) notice("Update successful", `Version ${now} installed.\nYou are now on the latest version.`);
-      else notice("Update didn't finish", `The update to version ${wanted} didn't finish. You're still on version ${now}. Tap the version number to try again.`);
+      if (now === wanted) notice("Update successful", `Version ${now} installed.\nYou are now on the latest version.`, undefined, undefined, true);
+      else notice("Update didn't finish", `The update to version ${wanted} didn't finish. You're still on version ${now}. Tap the version number to try again.`, undefined, undefined, true);
     }
     const rv = sessionStorage.getItem("tn-return-view");
     if (rv && back) { sessionStorage.removeItem("tn-return-view"); if (back === "signed-in") sessionStorage.removeItem("tn-quiet"); drive.fetchAccount().then(() => { showZoneBtn(); openView(rv); }); }
@@ -4191,10 +4193,12 @@
     if (back === "signed-in") {
       const renewed = sessionStorage.getItem("tn-quiet-sync") === "1";   // a quiet renewal from Sync: no pop-up
       sessionStorage.removeItem("tn-quiet-sync");
+      const creating = document.body.classList.contains("gated");   // signing in only to create the account: no pop-up, and no sync (it would ask for POI photos)
       drive.fetchAccount().catch(() => {}).then(() => {
-        if (!toHall && !renewed) { const who = (drive.account() || "").replace(/^./, (c) => c.toUpperCase()); notice("Successfully signed in", who ? `Signed in to Google as ${who}` : "Signed in to Google."); }
+        if (creating) return null;
+        if (!toHall && !renewed) { const who = (drive.account() || "").replace(/^./, (c) => c.toUpperCase()); notice("Successfully signed in", who ? `Signed in to Google as ${who}` : "Signed in to Google.", undefined, undefined, true); }
         return renderSync();
-      }).then(() => runSync(false));
+      }).then(() => { if (!creating) runSync(false); });
     }
     else if (back.startsWith("error:") && sessionStorage.getItem("tn-quiet-sync")) { sessionStorage.removeItem("tn-quiet-sync"); drive.signIn(true); }   // the quiet renewal didn't work: ask properly
     else if (back.startsWith("error:")) toast(`Google sign-in didn't work (${back.slice(6)}).`);

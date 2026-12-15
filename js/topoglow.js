@@ -3,13 +3,15 @@
 // Never more than two lines alive at once; off when the phone has Reduce Motion on, and paused while the app is in the background.
 (function (root) {
   const NS = "http://www.w3.org/2000/svg";
-  const FADE_S = 5, MAX_ALIVE = 2, MIN_PX = 150, TILE = 1200, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
+  const FADE_S = 5, MAX_ALIVE = 2, MIN_PX = 150, SRC = 1600, SPEED = 55;   // SPEED: screen pixels per second the light travels
   const hosts = [];   // { box, lines, act, last, used }
   let lines = null, raf = 0;
+  // The picture is one square tile, 1200px on a phone. On a big screen (a desktop monitor) it is scaled up to cover the whole screen, so the lines run across all of it. The CSS mask-size uses the same rule.
+  const tile = () => Math.max(1200, innerWidth, innerHeight);
 
   const reduced = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 
-  const sideOf = (pt) => { const W = Math.min(innerWidth, TILE), H = Math.min(innerHeight, TILE), d = { L: pt[0], R: W - pt[0], T: pt[1], B: H - pt[1] }; return Object.keys(d).sort((a, b) => d[a] - d[b])[0]; };   // which edge of the screen a point is nearest to
+  const sideOf = (pt) => { const W = Math.min(innerWidth, tile()), H = Math.min(innerHeight, tile()), d = { L: pt[0], R: W - pt[0], T: pt[1], B: H - pt[1] }; return Object.keys(d).sort((a, b) => d[a] - d[b])[0]; };   // which edge of the screen a point is nearest to
 
   /** The long lines that cross the screen, read from the same topo picture the background uses. */
   function pickLines() {
@@ -20,7 +22,7 @@
       const m = raw.match(/base64,([^"')\s]+)/);
       if (!m) return lines;
       const doc = new DOMParser().parseFromString(atob(m[1]), "image/svg+xml");
-      const k = TILE / SRC, vw = Math.min(innerWidth, TILE) / k, vh = Math.min(innerHeight, TILE) / k;   // the glow picture is one 1200px tile
+      const T = tile(), k = T / SRC, vw = Math.min(innerWidth, T) / k, vh = Math.min(innerHeight, T) / k;   // the glow picture is one tile that covers the screen
       const probe = document.createElementNS(NS, "svg");
       probe.setAttribute("viewBox", `0 0 ${SRC} ${SRC}`); probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden";
       document.body.append(probe);
@@ -59,7 +61,7 @@
     rec.box.replaceChildren(); rec.act = []; rec.used = []; rec.last = -99; rec.lines = [];
     if (!ds.length) return;
     const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", `0 0 ${SRC} ${SRC}`);
-    svg.style.cssText = `width:${TILE}px;height:${TILE}px`;
+    svg.style.cssText = `width:${tile()}px;height:${tile()}px`;
     rec.lines = ds.map((ln) => {
       const mk = (w, op) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", ln.d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", w); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("stroke-dasharray", `0 ${Math.ceil(ln.len * 3)}`); p.dataset.op = op; p.style.opacity = "0"; svg.append(p); return p; };
       // many thin, faint layers stacked on one line: the glow fades out smoothly with no visible steps

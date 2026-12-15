@@ -1425,9 +1425,10 @@
       const remoteAll = remoteAreas;
       remoteAreas = remoteAreas.filter((x) => !isDemoArea(x));
       const realAreas = state.areas.filter((x) => !isDemoArea(x)), demoAreas = state.areas.filter(isDemoArea);
-      const mergedAreas = D.mergeAreas(realAreas, remoteAreas);
+      const mergedAreas = D.mergeAreas(realAreas, remoteAreas.filter((x) => realAreas.some((l) => l.id === x.id)));   // Drive never adds a location to this phone: the Trail List sheet decides which locations exist
+      const driveAreas = D.mergeAreas(mergedAreas, remoteAreas);   // the file on Drive keeps what it had
       if (!D.same(mergedAreas, realAreas)) { const cur = state.area && state.area.id; state.areas = [...mergedAreas, ...demoAreas]; if (cur) state.area = state.areas.find((a) => a.id === cur) || state.area; await saveAreas(); out.changed++; }
-      if (!D.same(mergedAreas, remoteAll)) await drive.writeDevice("areas.json", stamp(mergedAreas));
+      if (!D.same(driveAreas, remoteAll)) await drive.writeDevice("areas.json", stamp(driveAreas));
       // Trails: everything on Drive and everything here
       const demoPrefix = `card_${TN.seed.AREA_ID}_`;
       const local = new Map((await db.all("areacards")).filter((c) => c.area !== TN.seed.AREA_ID).map((c) => [c.key, c]));

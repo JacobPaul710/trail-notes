@@ -1567,6 +1567,11 @@
     list.textContent = "";
     const shown = state.areas.filter((x) => x.trails.length);   // a location with no trails yet stays off Home until it has some
     $("no-areas").hidden = shown.length > 0;
+    // Locations come back from your account with their sheet attached, but the Home sheet link is saved per phone: pick it up from them, unless you unlinked it on purpose.
+    if (!state.sheetLink && !(await db.get("kv", "sheetCleared").catch(() => 0))) {
+      const withSheet = state.areas.find((x) => x.sheetLink);
+      if (withSheet) { state.sheetLink = withSheet.sheetLink; db.put("kv", withSheet.sheetLink, "sheetLink").catch(() => {}); setTimeout(() => refreshSheetAreas(), 0); }
+    }
     renderSheetPanel();
     let allDone = 0, allTrails = 0;
     const S = TN.states;
@@ -1939,6 +1944,7 @@
       state.sheetError = "";
       state.sheetCheckedAt = Date.now();
       await db.put("kv", link, "sheetLink");
+      db.del("kv", "sheetCleared").catch(() => {});
       await db.put("kv", list, "sheetAreas");
       await db.put("kv", state.sheetCheckedAt, "sheetCheckedAt");
       await autoAddAreas();
@@ -2264,7 +2270,7 @@
 
   function saveSheetLink(link) {
     state.sheetLink = link;
-    db.put("kv", link, "sheetLink").catch(() => {});
+    db.put("kv", link, "sheetLink").catch(() => {}); db.del("kv", "sheetCleared").catch(() => {});
     $("link-row").hidden = true;
     $("change-link").hidden = false;
   }
@@ -3801,6 +3807,7 @@
       state.sheetError = "";
       state.sheetCheckedAt = 0;
       await db.del("kv", "sheetLink").catch(() => {});
+      db.put("kv", 1, "sheetCleared").catch(() => {});
       await db.del("kv", "sheetCheckedAt").catch(() => {});
       $("home-link").value = "";
       await renderAreas();

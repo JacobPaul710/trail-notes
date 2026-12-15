@@ -34,19 +34,24 @@
     if (!B().signedIn()) throw new Error("Sign in with Google first.");
     // The Hall name, the Hall entry and the Nearby entry go with the account, so starting over really starts from nothing. (They need the account to still exist, so they go first.)
     const uid = B().uid();
-    // Look first: deleting a document that isn't there is refused by the rules, and there is nothing to delete anyway.
+    const why = async (res, path) => { let m = ""; try { const j = await res.json(); m = String((j.error && (j.error.message || j.error.status)) || "").slice(0, 80); } catch (e) { /* ignore */ } return new Error(`Couldn't delete ${path.split("/")[0]} (error ${res.status}${m ? `: ${m}` : ""}).${res.status === 403 ? " The database rules refused it." : ""}`); };
+    // Your own account first: if it is already gone there is nothing to delete here, only this phone to clear.
+    const own = await B().api(`accounts/${uid}`);
+    if (own.status === 404) { forget(); return; }
+    if (!own.ok) throw await why(own, "accounts");
+    // Look before each delete: deleting a document that isn't there is refused by the rules, and there is nothing to delete anyway.
     const gone = async (path) => {
       const look = await B().api(path);
       if (look.status === 404) return;
+      if (!look.ok) throw await why(look, path);
       const r = await B().api(path, { method: "DELETE" });
-      if (r.status === 403) throw new Error("The database rules don't allow deleting yet. Publish the updated rules first.");
+      if (!r.ok && r.status !== 404) throw await why(r, path);
     };
     const mine = await B().me().catch(() => null);
     if (mine && mine.username) await gone(`usernames/${String(mine.username).toLowerCase()}`);
     await gone(`scouts/${uid}`); await gone(`nearbyContact/${uid}`); await gone(`nearby/${uid}`);
-    const res = await B().api(`accounts/${B().uid()}`, { method: "DELETE" });
-    if (res.status === 403) throw new Error("The database rules don't allow deleting yet. Publish the updated rules first.");
-    if (!res.ok && res.status !== 404) throw new Error("Couldn't delete the account. Try again.");
+    const res = await B().api(`accounts/${uid}`, { method: "DELETE" });
+    if (!res.ok && res.status !== 404) throw await why(res, "accounts");
     forget();
   }
 

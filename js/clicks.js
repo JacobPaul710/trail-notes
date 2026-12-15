@@ -12,7 +12,7 @@
     return ctx;
   }
   // note(frequency, start s, length s, wave, loudness, optional end frequency)
-  const isMuted = () => { try { return localStorage.getItem("tn-muted") === "1"; } catch (e) { return false; } };
+  const isMuted = () => { try { return localStorage.getItem("tn-muted") !== "0"; } catch (e) { return true; } };   // off until someone slides it on
   function note(f, at, len, type, gain, f2) {
     if (isMuted()) return;
     const c = ac(); if (!c) return;

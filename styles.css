@@ -982,3 +982,16 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .seg button.pending { border-color: #e8a33d; background: color-mix(in srgb, #e8a33d 14%, transparent); font-weight: 700; }
 .plan-status .req { color: #e5484d; }
 .seg.need button { border-color: #e5484d; color: #e5484d; }
+
+/* Hall of Scouts default look: the app's own theme (the arcade-style looks are options at the bottom) */
+.hall[data-theme="app"] { --bg: transparent; --panel: var(--card); --rowa: transparent; --rowb: color-mix(in srgb, var(--line) 28%, transparent); --text: currentcolor; --title: var(--accent-ink, var(--accent)); --rank: var(--accent); --edge: var(--line); --headbg: color-mix(in srgb, var(--line) 40%, var(--card)); --headfg: var(--muted); --tabbg: transparent; --tabfg: currentcolor; --tabon: var(--btn-top); --tabonfg: var(--btn-text); --btnbg: var(--btn-top); --btnfg: var(--btn-text); --shadow: none; --frame: 1px solid var(--line); --glow: none; --font: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.hall[data-theme="app"] .hall-scroll { font-weight: 500; border-radius: 16px; }
+.hall[data-theme="app"] .hall-table { border-radius: 12px; overflow: hidden; }
+.hall[data-theme="app"] .hall-tab, .hall[data-theme="app"] .hall-btn, .hall[data-theme="app"] .hall-themes button, .hall[data-theme="app"] .hall-tile { border-width: 1px; border-radius: 10px; }
+.hall[data-theme="app"] .hall-btn { min-height: 44px; font-weight: 600; font-size: 15px; }
+.hall[data-theme="app"] .hall-form input { border-width: 1px; border-radius: 10px; }
+.hall[data-theme="app"] .hall-title { font-weight: 700; }
+/* Manage accounts buttons: same size; Suspend yellow, Remove red */
+.acct-row .acct-btn { min-width: 104px; min-height: 40px; padding: 0 14px; }
+.acct-row .acct-btn.suspend { border-color: #e8a33d; background: color-mix(in srgb, #e8a33d 22%, var(--card)); }
+.acct-row .acct-btn.remove { border-color: #e5484d; background: color-mix(in srgb, #e5484d 22%, var(--card)); }

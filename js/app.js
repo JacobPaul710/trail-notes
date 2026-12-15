@@ -470,12 +470,12 @@
 
   // ---------- Hall of Scouts (team leaderboard) ----------
   const hall = { tab: "longest", scouts: [], mine: null, open: null };
-  const HALL_THEMES = [["mmorpg", "MMORPG"], ["trail", "Oregon Trail"], ["arcade", "Arcade"], ["custom", "Custom"]];
+  const HALL_THEMES = [["app", "Trail Notes"], ["mmorpg", "MMORPG"], ["trail", "Oregon Trail"], ["arcade", "Arcade"], ["custom", "Custom"]];
   window.TN = window.TN || {}; TN.hallEditor = () => hallCustomEditor();
   const HALL_FONTS = [["Courier New", '"Courier New", ui-monospace, monospace'], ["Arcade (bold mono)", 'ui-monospace, "SF Mono", Menlo, monospace'], ["Clean sans", 'system-ui, -apple-system, "Segoe UI", sans-serif'], ["Rounded", '"Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif'], ["Serif", 'Georgia, "Times New Roman", serif'], ["Typewriter", '"American Typewriter", "Courier New", monospace'], ["Impact", 'Impact, "Arial Black", sans-serif']];
   const CUSTOM_DEFAULT = { top: "#1b0b3a", bottom: "#ff5f6d", mid: 60, angle: 180, text: "#ffd1f0", title: "#fff176", rank: "#7df9ff", accent: "#ff71ce", accentText: "#1b0b3a", font: 0, size: 100, border: 3, glow: 14, scan: true, shadow: true };
   const hallCustom = () => { try { return { ...CUSTOM_DEFAULT, ...(JSON.parse(localStorage.getItem("tn-hall-custom")) || {}) }; } catch (e) { return { ...CUSTOM_DEFAULT }; } };
-  const hallTheme = () => { try { const t = localStorage.getItem("tn-hall-theme"); return HALL_THEMES.some(([k]) => k === t) ? t : "mmorpg"; } catch (e) { return "mmorpg"; } };
+  const hallTheme = () => { try { const t = localStorage.getItem("tn-hall-theme"); return HALL_THEMES.some(([k]) => k === t) ? t : "app"; } catch (e) { return "app"; } };
   const applyHallTheme = () => {
     const v = $("view-hall"), t = hallTheme();
     v.dataset.theme = t;
@@ -650,7 +650,7 @@
       catch (e) { hallMsg(e.message || "Something went wrong.", "Try again", renderHall); }
     });
     const w = el("div", "hall-msg"); w.append(join, look);
-    $("hall-body").replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", "Join the Hall to appear on the high scores, or just view it."), w);
+    $("hall-body").replaceChildren(el("div", "hall-title", "~ Hall of Scouts ~"), el("p", "hall-msg", "Join the Hall to appear on the high scores, or just view it without joining."), w);
   }
 
   function hallPickName() {
@@ -1169,13 +1169,18 @@
       const myPhone = TN.nearby.fmtPhone(String(acct.phone || "").replace(/^\+1/, "")), myEmail = acct.email || "";
       let was = {}; try { was = JSON.parse(localStorage.getItem("tn-nearby-show") || "{}"); } catch (e) { was = {}; }
       const hasC = (c, v) => !!v && String(c || "").includes(v);
-      const chk = (text, on) => { const l = el("label", "check-row"), i = el("input"); i.type = "checkbox"; i.checked = !!on; l.append(i, el("span", "", text)); return [l, i]; };
-      const [lp, phoneChk] = chk("Show my phone number", myContact ? hasC(myContact, myPhone) : was.phone);
-      const [le, emailChk] = chk("Show my email", myContact ? hasC(myContact, myEmail) : was.email);
-      if (!myPhone) lp.hidden = true;
-      if (!myEmail) le.hidden = true;
-      const ln = el("p", "plan-sub", `You'll show as ${myName}.`), lc = el("div"); lc.append(lp, le);
-      const contactNow = () => [phoneChk.checked && myPhone, emailChk.checked && myEmail].filter(Boolean).join(" · ");
+      // One dropdown: what other scouts see for contact. Only the details on the account are offered.
+      const opts = [["none", "Nothing (name only)"]];
+      if (myPhone) opts.push(["phone", `Phone: ${myPhone}`]);
+      if (myEmail) opts.push(["email", `Email: ${myEmail}`]);
+      if (myPhone && myEmail) opts.push(["both", "Phone and email"]);
+      const pick = el("select"); pick.setAttribute("aria-label", "Contact info others can see");
+      for (const [v, t] of opts) { const o = el("option", "", t); o.value = v; pick.append(o); }
+      const startPick = myContact ? (hasC(myContact, myPhone) && hasC(myContact, myEmail) ? "both" : hasC(myContact, myPhone) ? "phone" : hasC(myContact, myEmail) ? "email" : "none") : (was.pick || "none");
+      pick.value = opts.some(([v]) => v === startPick) ? startPick : "none";
+      const lpick = el("label", "", "Contact info others can see"); lpick.append(pick);
+      const ln = el("p", "plan-sub", `You'll show as ${myName}.`), lc = el("div"); lc.append(lpick);
+      const contactNow = () => [(pick.value === "phone" || pick.value === "both") && myPhone, (pick.value === "email" || pick.value === "both") && myEmail].filter(Boolean).join(" · ");
       const seg = el("div", "seg"), pubB = el("button", "", "Public"), privB = el("button", "", "Private"), offB = el("button", "", "Offline");
       pubB.type = privB.type = offB.type = "button";
       const STATUSES = ["Vacation", "Busy", "Personal"];
@@ -1199,7 +1204,7 @@
         ln.hidden = lc.hidden = vis !== "public";   // the choices only show for Public
         save.hidden = !changed;
       };
-      phoneChk.addEventListener("change", () => paint()); emailChk.addEventListener("change", () => paint());
+      pick.addEventListener("change", () => paint());
       nearbyDirty = () => vis !== saved || (vis === "public" && contactNow() !== (myContact || ""));
       pubB.addEventListener("click", () => { vis = "public"; paint(); });
       privB.addEventListener("click", () => { vis = "private"; paint(); });
@@ -1214,12 +1219,18 @@
           await N.save({ name: myName, contact: contactNow(), visibility: vis, pos: vis === "offline" ? null : pos, reason: status });
           try { localStorage.setItem("tn-offline", vis === "offline" ? "1" : "0"); } catch (e) { /* ignore */ }
           await TN.zones.setOffline(vis === "offline" ? status : "");
-          try { if (vis === "public") localStorage.setItem("tn-nearby-show", JSON.stringify({ phone: phoneChk.checked, email: emailChk.checked })); } catch (e) { /* ignore */ }
+          try { if (vis === "public") localStorage.setItem("tn-nearby-show", JSON.stringify({ pick: pick.value })); } catch (e) { /* ignore */ }
           notice("Saved", !pos ? "Saved. Turn on location for this app to show on the map." : vis === "offline" ? "Your location will not show on the map until you switch back to Public or Private." : vis === "public" ? "Your public profile is active on the map." : "Your profile is now private.", undefined, renderNearby);
         } catch (e) { msg.textContent = e.message || "Couldn't save."; }
         save.disabled = false;
       });
-      const card = el("div", "plan-card center"); card.append(el("span", "small-label", "Show me as"), seg, info, ln, lc, lr, save, msg);
+      const card = el("div", "plan-card center"); card.append(el("span", "small-label", "Show me as"), seg, info);
+      if (!pos) {   // asking again from a tap lets the browser or phone show its location question
+        const again = el("button", "btn-ghost", "Turn on location"); again.type = "button";
+        again.addEventListener("click", async () => { again.disabled = true; try { pos = await getPos(); renderNearby(); } catch (e) { again.disabled = false; msg.textContent = "Still can't see your location. Allow it for this site in your browser's address bar (the lock icon) or in your phone's settings, then tap again."; } });
+        card.append(again);
+      }
+      card.append(ln, lc, lr, save, msg);
       const mc = el("div", "plan-card"); const mapBox = el("div", "zmap-box"); mc.append(el("h3", "", "MAP"), mapBox);
       box.replaceChildren(el("h2", "", "Nearby scouts"), card, mc);
       const others = await N.others(all);
@@ -1254,7 +1265,7 @@
         const st = a.status === "suspended" ? "SUSPENDED" : a.status === "removed" ? "REMOVED" : "ACTIVE";
         const info = el("div", "acct-info"); const nm = el("div", "acct-name"), dot = el("span", `presence ${TN.account.isOnline(a) ? "on" : "off"}`); dot.setAttribute("role", "img"); dot.setAttribute("aria-label", TN.account.isOnline(a) ? "Online" : "Offline");
         nm.append(dot, el("strong", "", label(a).toUpperCase()));
-        info.append(nm, el("small", "", `${a.email || ""} · ${st}`), el("small", "", TN.account.activityText(a)));
+        info.append(nm, el("small", "", a.status === "suspended" || a.status === "removed" ? `${a.email || ""} · ${st}` : a.email || ""), el("small", "", TN.account.activityText(a)));
         row.append(info);
         const act = (text, cls, status, q) => {
           const b = el("button", cls, text); b.type = "button";
@@ -1265,8 +1276,8 @@
           return b;
         };
         if (a.status === "removed") { /* final */ }
-        else if (a.status === "suspended") row.append(act("Restore", "btn-ghost slim", "active", "They get their access back right away."), act("Remove", "btn-warn slim", "removed", "This locks the account out for good."));
-        else row.append(act("Suspend", "btn-ghost slim", "suspended", "They lose access to the map, Hall and plans right away. You can restore them."), act("Remove", "btn-warn slim", "removed", "This locks the account out for good."));
+        else if (a.status === "suspended") row.append(act("Restore", "btn-ghost slim acct-btn", "active", "They get their access back right away."), act("Remove", "btn-warn slim acct-btn remove", "removed", "This locks the account out for good."));
+        else row.append(act("Suspend", "btn-warn slim acct-btn suspend", "suspended", "They lose access to the map, Hall and plans right away. You can restore them."), act("Remove", "btn-warn slim acct-btn remove", "removed", "This locks the account out for good."));
         card.append(row);
       }
       box.replaceChildren(el("h2", "", "MANAGE ACCOUNTS"), card);
@@ -4415,7 +4426,14 @@
     }
     else if (back.startsWith("error:") && sessionStorage.getItem("tn-auto-renew")) { sessionStorage.removeItem("tn-auto-renew"); sessionStorage.removeItem("tn-quiet-sync"); }   // the app's own quiet renewal didn't work: say nothing, try again later
     else if (back.startsWith("error:") && sessionStorage.getItem("tn-quiet-sync")) { sessionStorage.removeItem("tn-quiet-sync"); drive.signIn(true); }   // the quiet renewal didn't work: ask properly
-    else if (back.startsWith("error:")) toast(`Google sign-in didn't work (${back.slice(6)}).`);
+    else if (back.startsWith("error:")) {
+      // The sign-in didn't work. If that leaves no valid Google sign-in, OK takes them back to the start screen (never into the app looking signed in).
+      notice("Couldn't sign in", `Google sign-in didn't work (${back.slice(6)}). Tap OK to try again.`, undefined, async () => {
+        if (drive.tokenValid()) return;
+        drive.signOut(); TN.board.signOut(); TN.account.forget();
+        await renderSync(); await enforceAccount();
+      }, true);
+    }
     else if (drive.tokenValid() && navigator.onLine) {   // already signed in: send what's waiting
       if (!drive.account()) drive.fetchAccount().then(() => renderSync());
       runSync(true);

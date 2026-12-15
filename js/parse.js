@@ -256,7 +256,22 @@
     return h !== null && h > 0 ? h : null;
   }
 
-  const api = { parseMiles, parseHours, parseLengthTime, wordsToNumber, normalizeDate, parseTrailList, sheetFromLink, csvUrl, parseCSV, rowsToTrails, areaFromRows, areasFromRows, tabIsMissing };
+  /** Which saved locations the linked sheet no longer backs: they came from a different sheet, or aren't on its Locations list. Nothing is ever stale against an empty list. hasWork(area) keeps a location that still holds trails finished but not yet submitted. */
+  function staleAreas(areas, linkedLink, listNames, hasWork) {
+    if (!Array.isArray(listNames) || !listNames.length) return [];
+    const mine = sheetFromLink(linkedLink);
+    if (!mine) return [];
+    const names = new Set(listNames.map((n) => String(n).trim().toLowerCase()));
+    const has = (n) => names.has(String(n || "").trim().toLowerCase());
+    return areas.filter((a) => {
+      if (!a || (hasWork && hasWork(a))) return false;
+      const theirs = a.sheetLink ? sheetFromLink(a.sheetLink) : null;
+      if (theirs && theirs.id !== mine.id) return true;
+      return !has(a.sheetTab) && !has(a.name);
+    });
+  }
+
+  const api = { parseMiles, parseHours, parseLengthTime, wordsToNumber, normalizeDate, parseTrailList, sheetFromLink, csvUrl, parseCSV, rowsToTrails, areaFromRows, areasFromRows, tabIsMissing, staleAreas };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.TN = root.TN || {}).parse = api;
 })(typeof self !== "undefined" ? self : this);

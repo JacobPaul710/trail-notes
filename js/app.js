@@ -2065,6 +2065,24 @@
     await db.put("kv", counts, "sheetCounts").catch(() => {});
   }
 
+  /** The sheet decides which locations exist: drop saved ones it no longer backs (from a different sheet, or not on its Locations list). Locations holding finished trails that aren't submitted yet stay. Never runs on an empty list. */
+  async function pruneAreas(link, list) {
+    if (!list || !list.length) return 0;
+    const cards = await db.all("areacards");
+    const waiting = new Set(cards.filter(isWaiting).map((c) => c.area));
+    const stale = parse.staleAreas(state.areas.filter((a) => !(a.demo || a.id === TN.seed.AREA_ID)), link, list, (a) => waiting.has(a.id));
+    if (!stale.length) return 0;
+    const ids = new Set(stale.map((a) => a.id));
+    for (const c of cards) if (ids.has(c.area)) await db.del("areacards", c.key);
+    for (const r of await db.all("recordings")) if (ids.has(r.area || "")) await db.del("recordings", r.id);
+    state.areas = state.areas.filter((x) => !ids.has(x.id));
+    if (state.area && ids.has(state.area.id)) state.area = null;
+    await saveAreas();
+    await renderAreas();
+    toast(`Removed ${plural(stale.length, "location", "locations")} that aren't on your sheet.`);
+    return stale.length;
+  }
+
   async function refreshSheetAreas(byHand) {
     if (!state.sheetLink || !navigator.onLine) { renderSheetPanel(); return; }
     const rb = $("sheet-refresh");
@@ -2073,6 +2091,7 @@
     try {
       const list = await locationList(state.sheetLink);
       state.sheetAreas = list || [];
+      if (list) await pruneAreas(state.sheetLink, list);
       if (list) await countSheetTrails(state.sheetLink, list);
       if (list) await autoAddAreas(byHand);
       state.sheetError = list ? "" : "It has no Locations tab. Use the Trail Template.";
@@ -2097,8 +2116,9 @@
     try {
       const list = await locationList(link);
       if (!list) throw new Error("That sheet has no Locations tab. Use the Trail Template (one tab per location).");
-      await countSheetTrails(link, list);
       state.sheetLink = link;
+      await pruneAreas(link, list);
+      await countSheetTrails(link, list);
       state.sheetAreas = list;
       state.sheetError = "";
       state.sheetCheckedAt = Date.now();

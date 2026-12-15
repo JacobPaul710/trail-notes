@@ -882,7 +882,7 @@
       if (was && was !== a.uid) { await wipeLocal(); await renderAreas(); }
     } catch (e) { /* ignore */ }
   }
-  function unlockApp() { document.body.classList.remove("gated"); document.querySelectorAll(".auth-welcome").forEach((n) => n.remove()); show("areas"); billingSync(); ownerCheck(); }
+  function unlockApp() { document.body.classList.remove("gated"); document.querySelectorAll(".auth-welcome").forEach((n) => n.remove()); show("areas"); billingSync(); ownerCheck(); if (!drive.account() && drive.tokenValid()) drive.fetchAccount().then(() => renderSync()).catch(() => {}); }
   /** Shown once, right after an account is created. "Let's go" closes it and starts the tutorial. */
   function accountCreatedScreen(firstName) {
     const wrap = el("div", "tour-welcome auth-welcome");
@@ -1067,7 +1067,7 @@
 
   const NO_LOCATION = "Location unavailable. Allow location access in your phone's settings, then try again.";
   const getPos = () => new Promise((res, rej) => {
-    const fail = (e) => { TN.errlog.add("location", e); rej(new Error(NO_LOCATION)); };
+    const fail = (e) => { TN.errlog.add("location", e); rej(Object.assign(new Error(NO_LOCATION), { geo: (e && e.code) || 0 })); };
     navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => res(p.coords), fail, { timeout: 10000, maximumAge: 60000 }) : fail(new Error("No location on this device."));
   });
   /** If this scout turned on "share my last-seen location", store where they are now. Quiet if anything isn't ready. */
@@ -1156,9 +1156,8 @@
     if (!(await planReady("nearby"))) return;
     try {
       const N = TN.nearby, box = $("nearby-body");
-      const [{ listing, contact: myContact }, all] = await Promise.all([N.getMine(), TN.zones.listAll("nearby")]);
-      let pos = null;
-      try { pos = await getPos(); } catch (e) { /* location is optional */ }
+      const [{ listing, contact: myContact }, all, got] = await Promise.all([N.getMine(), TN.zones.listAll("nearby"), getPos().catch(() => null)]);   // location is looked up at the same time, so the screen doesn't wait for it
+      let pos = got;
       if (listing && pos) N.moveMe(listing, pos).catch(() => {});
       const saved = listing && listing.visibility;          // what's on the map right now
       try { localStorage.setItem("tn-offline", saved === "offline" ? "1" : "0"); } catch (e) { /* ignore */ }
@@ -1227,7 +1226,17 @@
       const card = el("div", "plan-card center"); card.append(el("span", "small-label", "Show me as"), seg, info);
       if (!pos) {   // asking again from a tap lets the browser or phone show its location question
         const again = el("button", "btn-ghost", "Turn on location"); again.type = "button";
-        again.addEventListener("click", async () => { again.disabled = true; try { pos = await getPos(); renderNearby(); } catch (e) { again.disabled = false; msg.textContent = "Still can't see your location. Allow it for this site in your browser's address bar (the lock icon) or in your phone's settings, then tap again."; } });
+        again.addEventListener("click", async () => {
+          again.disabled = true;
+          try { pos = await getPos(); renderNearby(); }
+          catch (e) {
+            again.disabled = false;
+            msg.textContent = e.geo === 1 ? "Location is blocked for this site. Allow it with the lock icon in the address bar (or your phone's settings), then tap again."
+              : e.geo === 2 ? "This device couldn't work out where you are. On a Mac, turn on Location Services for your browser in System Settings → Privacy & Security, and make sure Wi-Fi is on. Then tap again."
+              : e.geo === 3 ? "Finding your location took too long. Tap again."
+              : "Still can't see your location. Allow it for this site, then tap again.";
+          }
+        });
         card.append(again);
       }
       card.append(ln, lc, lr, save, msg);
@@ -4419,7 +4428,7 @@
       sessionStorage.removeItem("tn-quiet-sync");
       const creating = document.body.classList.contains("gated");   // signing in only to create the account: no pop-up, and no sync (it would ask for POI photos)
       drive.fetchAccount().catch(() => {}).then(() => {
-        if (creating) return null;
+        if (creating) return renderSync().then(() => null);
         if (!toHall && !renewed) { const who = (drive.account() || "").replace(/^./, (c) => c.toUpperCase()); notice("Successfully signed in", who ? `Signed in to Google as ${who}` : "Signed in to Google.", undefined, undefined, true); }
         return renderSync();
       }).then(() => { if (!creating) runSync(auto); });

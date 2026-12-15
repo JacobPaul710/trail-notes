@@ -977,7 +977,7 @@
     const card = el("div", hall ? "" : "plan-card center"); card.append(lf, ll, agree, go, msg);
     const head = el(hall ? "div" : "h2", hall ? "hall-title" : "", hall ? "~ Hall of Scouts ~" : "Create your account");
     const wasSignIn = false;
-    put(head, el("p", hall ? "hall-msg" : "plan-sub", (wasSignIn ? "We couldn't find an account for this Google account yet. Create one to continue." : document.body.classList.contains("gated") ? "Create your account to use Trail Notes. You only do this once, and it needs signal. Your trails on this phone are safe." : "Create your account to use the Hall, Plan a trip and Nearby scouts. You only do this once.")), card);
+    put(head, el("p", hall ? "hall-msg" : "plan-sub", (wasSignIn ? "We couldn't find an account for this Google account yet. Create one to continue." : document.body.classList.contains("gated") ? "Create your account to use Trail Notes. You only need to do this once." : "Create your account to use the Hall, Plan a trip and Nearby scouts. You only do this once.")), card);
     return false;
   }
   const num = (v) => { const n = Number(String(v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };

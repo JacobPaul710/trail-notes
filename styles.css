@@ -1026,14 +1026,3 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .chip-glow { animation: chipFade .6s ease-out 1.9s forwards; }
 @keyframes chipTrace { to { stroke-dashoffset: 0; } }
 @keyframes chipFade { to { opacity: 0; } }
-
-/* Home on a wide screen: the location groups sit side by side, centered, and a little bigger, so they all fit without scrolling. Phones are unchanged. */
-@media (min-width: 1000px) {
-  #view-areas .page { max-width: 1700px; }
-  #area-list { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 18px; zoom: 1.15; }
-  #area-list .state-group { flex: 0 0 340px; margin: 0; }
-  #locations-panel .section-head { justify-content: center; }
-  #view-areas .sync-bar { max-width: 720px; margin-left: auto; margin-right: auto; width: 100%; }
-}
-@media (min-width: 1600px) { #area-list { zoom: 1.3; } }
-@media (min-width: 2200px) { #area-list { zoom: 1.5; } }

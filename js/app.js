@@ -842,7 +842,7 @@
     }
     closeSheet();
     const s = await creditsState(), added = after - before, left = Math.max(0, s.left);
-    if (added > 0) notice("Payment received", `You've added ${added} ${added === 1 ? "trail" : "trails"}! You now have ${left} trail ${left === 1 ? "credit" : "credits"}. Enjoy exploring!`, null, () => { setDrawer(true); setTimeout(glowChip, 450); });
+        if (added > 0) notice("Payment received", `You've added ${added} new trail ${added === 1 ? "credit" : "credits"}. You now have ${left} total trail ${left === 1 ? "credit" : "credits"}. Enjoy exploring!`, null, () => { setDrawer(true); setTimeout(glowChip, 450); });
     else notice("Still processing your payment", "We haven't had confirmation of your payment yet. Your trail credits will show up here as soon as it's confirmed.");
   }
   /** One glowing line runs once around the credits chip (same layered glow as the topo lines) to show the new number. */
@@ -862,7 +862,7 @@
     [14, 12, 10, 8, 6, 4].forEach((w) => svg.append(mk(w, 0.05)));
     svg.append(mk(2, 0.85));
     chip.append(svg);
-    setTimeout(() => svg.remove(), 3000);
+    setTimeout(() => svg.remove(), 2800);
   }
   async function startRegistration() {
     show("plan"); planMsg("plan", "Loading…");

@@ -16,10 +16,10 @@
     MIN_CENTS: 1000,    // smallest order: $10 (5 trails), so card fees stay small. The Worker enforces it too
     GRACE: 3,           // trails a scout can finish past zero credits (billed on the next pack)
     PACKS: [            // prices are placeholders: set the real ones here AND in the Worker's PACKS (cents must match)
-      { id: "p1", trails: 1, price: "$2", cents: 200 },
-      { id: "p10", trails: 10, price: "$20", cents: 2000 },
-      { id: "p50", trails: 50, price: "$100", cents: 10000 },
-      { id: "p100", trails: 100, price: "$200", cents: 20000 },
+      { id: "p1", trails: 1, price: "$3", cents: 300 },
+      { id: "p10", trails: 10, price: "$30", cents: 3000 },
+      { id: "p50", trails: 50, price: "$150", cents: 15000 },
+      { id: "p100", trails: 100, price: "$300", cents: 30000 },
     ],
 
   },

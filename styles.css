@@ -1023,6 +1023,10 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .credits-chip { position: relative; }
 .chip-glow { position: absolute; pointer-events: none; overflow: visible; color: var(--title, #fff); }
 .chip-glow rect { stroke-dasharray: 100; stroke-dashoffset: 100; animation: chipTrace 1.6s ease-in-out forwards; }
-.chip-glow { animation: chipFade .6s ease-out 1.9s forwards; }
+.chip-glow { animation: chipFlash .9s ease-out 1.6s forwards; }   /* the line is done: one bright pulse, then it fades away completely */
 @keyframes chipTrace { to { stroke-dashoffset: 0; } }
-@keyframes chipFade { to { opacity: 0; } }
+@keyframes chipFlash {
+  0% { opacity: 1; filter: none; }
+  35% { opacity: 1; filter: brightness(2.4) drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px currentColor); }
+  100% { opacity: 0; filter: brightness(1.4) drop-shadow(0 0 16px currentColor); }
+}

@@ -6,10 +6,10 @@
 // Plain vars (wrangler.toml): FIREBASE_API_KEY, FIREBASE_PROJECT, ALLOWED_ORIGIN.   KV namespace binding: CREDITS.
 
 const PACKS = {   // keep in step with BILLING.PACKS in js/config.js
-  p1: { trails: 1, cents: 200 },
-  p10: { trails: 10, cents: 2000 },
-  p50: { trails: 50, cents: 10000 },
-  p100: { trails: 100, cents: 20000 },
+  p1: { trails: 1, cents: 300 },
+  p10: { trails: 10, cents: 3000 },
+  p50: { trails: 50, cents: 15000 },
+  p100: { trails: 100, cents: 30000 },
 };
 const ALLOWANCE_DAYS = 30;
 const MIN_CENTS = 1000;   // smallest order ($10); keep in step with BILLING.MIN_CENTS

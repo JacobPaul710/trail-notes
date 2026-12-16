@@ -1027,6 +1027,7 @@
       let holdT = 0, sx = 0, sy = 0, press = 0, firedPress = -1;
       const setClear = (on) => {
         wrap.classList.toggle("clear", on);
+        saverFull(on);
         if (TN.topoglow && TN.topoglow.dim) { if (on) setTimeout(() => { if (wrap.classList.contains("clear")) TN.topoglow.dim(); }, 380); else TN.topoglow.dim(); }   // the lines stop dimming behind the words once the words are gone
       };
       wrap.addEventListener("pointerdown", (e) => {
@@ -1044,6 +1045,19 @@
     document.body.append(wrap);
     if (TN.topoglow) TN.topoglow.attach(wrap, true);
   }
+  /** On a computer, the screensaver also takes the whole screen (hides the browser tabs and bar). Esc leaves it. Phones are skipped: iPhone can't hide its top bar. */
+  const saverFull = (on) => {
+    try {
+      if (on) {
+        const d = document.documentElement;
+        if (document.fullscreenElement || !d.requestFullscreen) return;
+        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+        const p = d.requestFullscreen({ navigationUI: "hide" }); if (p && p.catch) p.catch(() => {});
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {});
+      }
+    } catch (e) { /* ignore */ }
+  };
   /** Hold a finger (or the mouse) on an empty part of Home for half a second: everything fades to the topo lines, glowing. Tap to come back. */
   function wireHomeSaver() {
     const HOLD_MS = 500;
@@ -1054,6 +1068,7 @@
       const wrap = el("div", "tour-welcome auth-welcome clear saver");
       wrap.setAttribute("aria-hidden", "true");
       document.body.append(wrap);
+      saverFull(true);
       if (TN.topoglow) TN.topoglow.attach(wrap, true);
       requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add("in")));
       let ready = false;
@@ -1062,6 +1077,7 @@
       wrap.addEventListener("click", () => {
         if (!ready) return;
         wrap.classList.remove("in");
+        saverFull(false);
         setTimeout(() => wrap.remove(), 380);
       });
     };

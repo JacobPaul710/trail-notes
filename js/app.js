@@ -843,8 +843,8 @@
     closeSheet();
     const s = await creditsState(), added = after - before, left = Math.max(0, s.left);
     if (added > 0) {
-      const lines = el("div");
-      for (const t of [`You've added ${added} new trail ${added === 1 ? "credit" : "credits"}.`, `You now have ${left} total trail ${left === 1 ? "credit" : "credits"}.`, "Enjoy exploring!"]) lines.append(el("p", "confirm-text", t));
+      const lines = el("p", "confirm-text");   // one paragraph, one sentence per line, single spaced
+      [`You've added ${added} new trail ${added === 1 ? "credit" : "credits"}.`, `You now have ${left} total trail ${left === 1 ? "credit" : "credits"}.`, "Enjoy exploring!"].forEach((t, k) => { if (k) lines.append(document.createElement("br")); lines.append(t); });
       notice("Payment received", lines, null, () => { setDrawer(true); setTimeout(glowChip, 450); });
     }
     else notice("Still processing your payment", "We haven't had confirmation of your payment yet. Your trail credits will show up here as soon as it's confirmed.");

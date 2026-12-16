@@ -1027,6 +1027,6 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 @keyframes chipTrace { to { stroke-dashoffset: 0; } }
 @keyframes chipFlash {
   0% { opacity: 1; filter: none; }
-  35% { opacity: 1; filter: brightness(2.4) drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px currentColor); }
+  35% { opacity: 1; filter: brightness(3.6) drop-shadow(0 0 6px currentColor) drop-shadow(0 0 14px currentColor) drop-shadow(0 0 26px currentColor); }
   100% { opacity: 0; filter: brightness(1.4) drop-shadow(0 0 16px currentColor); }
 }

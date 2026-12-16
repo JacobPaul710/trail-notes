@@ -812,7 +812,10 @@
     return cards.filter((c) => !TN.billing.counts(c) || TN.billing.inLedger(c));
   }
 
-  async function billingSync() {
+  let billingRun = null;
+  /** One catch-up at a time: if one is already running, everyone waits for that one. */
+  function billingSync() { return billingRun || (billingRun = billingSyncOnce().finally(() => { billingRun = null; })); }
+  async function billingSyncOnce() {
     try {
       if (!navigator.onLine || !TN.board.ready()) return;
       if (!TN.board.signedIn()) { if (!drive.tokenValid() || !drive.hasScope("openid")) return; await TN.board.signIn(drive.accessToken()); }

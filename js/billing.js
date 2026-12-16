@@ -58,11 +58,13 @@
 
   /** Load what this phone last saved and check its signature. Call once at start, and after a fetch. */
   async function init(uid) {
-    mem = { bought: 0, serverCounted: 0, uid: uid || "" };
+    const next = { bought: 0, serverCounted: 0, uid: uid || "" };
     const saved = readJson(LKEY, null);
-    if (!saved) return mem;
-    const v = await verify(saved.allowance, uid || saved.uid, cfg().PUBLIC_KEY, Date.now());
-    if (v) { mem.bought = v.bought; mem.serverCounted = v.counted; }
+    if (saved) {
+      const v = await verify(saved.allowance, uid || saved.uid, cfg().PUBLIC_KEY, Date.now());
+      if (v) { next.bought = v.bought; next.serverCounted = v.counted; }
+    }
+    mem = next;   // swapped in all at once, so another check running at the same moment never sees a zero
     return mem;
   }
 

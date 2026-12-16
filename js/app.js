@@ -842,12 +842,35 @@
     }
     closeSheet();
     const s = await creditsState(), added = after - before, left = Math.max(0, s.left);
-    if (added > 0) {
-      const lines = el("p", "confirm-text");   // one paragraph, one sentence per line, single spaced
-      [`You've added ${added} new trail ${added === 1 ? "credit" : "credits"}.`, `You now have ${left} total trail ${left === 1 ? "credit" : "credits"}.`, "Enjoy exploring!"].forEach((t, k) => { if (k) lines.append(document.createElement("br")); lines.append(t); });
-      notice("Payment received", lines, null, () => { setDrawer(true); setTimeout(glowChip, 450); });
+    if (added > 0) { clearPending(); paymentPopup(added, left); }
+    else {
+      try { localStorage.setItem(PENDING_KEY, JSON.stringify({ before, at: Date.now() })); } catch (e) { /* ignore */ }
+      notice("Still processing your payment", "We haven't had confirmation of your payment yet. Your trail credits will show up here as soon as it's confirmed.");
     }
-    else notice("Still processing your payment", "We haven't had confirmation of your payment yet. Your trail credits will show up here as soon as it's confirmed.");
+  }
+  /** The "Payment received" pop-up: one sentence per line. OK opens the side menu and the credits chip glows once. */
+  function paymentPopup(added, left) {
+    const lines = el("p", "confirm-text");   // one paragraph, one sentence per line, single spaced
+    [`You've added ${added} new trail ${added === 1 ? "credit" : "credits"}.`, `You now have ${left} total trail ${left === 1 ? "credit" : "credits"}.`, "Enjoy exploring!"].forEach((t, k) => { if (k) lines.append(document.createElement("br")); lines.append(t); });
+    notice("Payment received", lines, null, () => { setDrawer(true); setTimeout(glowChip, 450); });
+  }
+  // A payment that took too long is remembered on this phone. When the credits show up later (even hours after), the same pop-up appears.
+  const PENDING_KEY = "tn-pay-pending", PENDING_DAYS = 7, PENDING_POLL_MS = 10 * 60 * 1000;
+  const readPending = () => { try { const p = JSON.parse(localStorage.getItem(PENDING_KEY) || "null"); return p && typeof p.before === "number" && p.at ? p : null; } catch (e) { return null; } };
+  const clearPending = () => { try { localStorage.removeItem(PENDING_KEY); } catch (e) { /* ignore */ } };
+  let pendingBusy = false;
+  async function checkPending() {
+    const p = readPending();
+    if (!p) return;
+    if (Date.now() - p.at > PENDING_DAYS * 86400000) { clearPending(); return; }
+    if (pendingBusy || !navigator.onLine || document.hidden) return;
+    pendingBusy = true;
+    try {
+      await billingSync();
+      const s = await creditsState();
+      if (s.bought > p.before) { clearPending(); paymentPopup(s.bought - p.before, Math.max(0, s.left)); }
+    } catch (e) { /* try again next time */ }
+    pendingBusy = false;
   }
   /** One glowing line runs once around the credits chip (same layered glow as the topo lines) to show the new number. */
   function glowChip() {
@@ -4576,9 +4599,13 @@
     });
     $("credits-chip").addEventListener("click", () => { setDrawer(false); openBuy(); });
     document.addEventListener("tn-drawer-open", paintCredits);
+    document.addEventListener("tn-drawer-open", () => setTimeout(checkPending, 300));
     window.addEventListener("online", billingSync);
+    window.addEventListener("online", () => setTimeout(checkPending, 1500));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(checkPending, 500); });
+    setInterval(() => { const p = readPending(); if (p && Date.now() - p.at < PENDING_POLL_MS) checkPending(); }, 30000);
     paintCredits();
-    if (/[?&]paid=1\b/.test(location.search)) paymentReturn(); else setTimeout(billingSync, 2500);
+    if (/[?&]paid=1\b/.test(location.search)) paymentReturn(); else { setTimeout(billingSync, 2500); setTimeout(checkPending, 4500); }
     TN.account.trackActive(document);
     setTimeout(() => TN.account.trackPresence(document), 5000);   // managers see a green light while the app is open
     const appVer = () => ($("app-version").textContent.match(/\d+\.\d+\.\d+/) || [""])[0];

@@ -70,8 +70,8 @@
   /** Which Google account is signed in (shown so you know). Needs a good token; safe to fail. */
   async function fetchAccount() {
     try {
-      const me = await call("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)");
-      if (me && me.user && me.user.emailAddress) set(EMAIL, me.user.emailAddress);
+      const me = await call("https://www.googleapis.com/oauth2/v3/userinfo");   // the "email" permission covers this, no Drive access needed
+      if (me && me.email) set(EMAIL, me.email);
     } catch (e) { /* the bar just won't show the address */ }
     return account();
   }

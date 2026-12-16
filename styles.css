@@ -540,7 +540,7 @@ button > .spinner.sm { display: inline-block; vertical-align: middle; width: 24p
 .hall-form { display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin: 12px 0; }
 .hall-form input { font: inherit; font-size: 16px; padding: 10px; border: 2px solid var(--edge); background: #fff; color: #000; text-shadow: none; }
 .hall-err { color: var(--rank); font-size: 13px; min-height: 1em; }
-.hall-tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.hall-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
 .hall-tile { background: var(--rowb); border: 2px solid var(--edge); padding: 8px 4px; text-align: center; }
 .hall-tile b { display: block; font-size: 20px; color: var(--rank); }
 .hall-tile span { font-size: 10px; }

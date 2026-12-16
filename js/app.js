@@ -732,7 +732,7 @@
     const body = $("hall-body");
     const tile = (v, label) => { const t = el("div", "hall-tile"); t.append(el("b", "", String(v)), el("span", "", label)); return t; };
     const tiles = el("div", "hall-tiles");
-    tiles.append(tile(s.trails || 0, "Trails"), tile(s.season || 0, `${B.SEASON} season`), tile(Number(s.miles || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }), "Miles"),
+    tiles.append(tile(s.trails || 0, "Trails"), tile(s.season || 0, "2027 season"), tile(Number(s.miles || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }), "Miles"),
       tile(s.longest || 0, "Longest trail (mi)"), tile(s.bestDay || 0, "Best day"), tile(s.bestWeek || 0, "Best week"), tile(s.bestMonth || 0, "Best month"), tile(s.pois || 0, "POIs"), tile(Number(s.avgLevel || 0).toFixed(1), "Average difficulty level"), tile(s.streak || 0, "Day streak"));
     const ranks = el("div", "hall-ranks");
     ranks.append(el("div", "hall-ranks-head", "Ranks"));

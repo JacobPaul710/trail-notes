@@ -1391,7 +1391,7 @@
   /** Managers: every registered account, with Suspend / Restore / Remove. Suspend is reversible; Remove locks the account out for good. */
   async function renderAccounts() {
     const box = $("manager-body");
-    const mb = $("manager-back"); mb.querySelector("span").textContent = "Back"; mb.dataset.to = "scout";
+    const mb = $("manager-back"); mb.querySelector("span").textContent = "Back"; mb.dataset.to = "tools";
     box.replaceChildren(el("h2", "", "MANAGE ACCOUNTS"), el("p", "plan-sub", "Loading…"));
     try {
       const list = (await TN.account.list()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -1427,9 +1427,23 @@
     no.addEventListener("click", closeSheet); yes.addEventListener("click", () => { closeSheet(); onYes(); });
     row.append(no, yes); body.append(row); openSheet(title, body, { center: true, noFocus: true, noClose: true });
   };
-  async function renderManager() {
+  /** The manager's home: Management tools. Zone control and Manage accounts live inside it. */
+  function renderTools() {
     show("manager");
     const mb = $("manager-back"); mb.querySelector("span").textContent = "Back"; delete mb.dataset.to;
+    if (!isManager()) { planMsg("manager", "This screen is for managers."); return; }
+    const row = (title, sub, fn) => { const b = el("button", "plan-row stack manage-accts", ""); b.type = "button"; b.append(el("strong", "", title), el("small", "", sub)); b.addEventListener("click", fn); return b; };
+    const card = el("div", "plan-card");
+    card.append(
+      row("ZONE CONTROL", "ASSIGN SCOUTS TO ZONES", renderManager),
+      row("MANAGE ACCOUNTS", "SUSPEND OR REMOVE AN ACCOUNT", renderAccounts)
+    );
+    $("manager-body").replaceChildren(el("h2", "", "MANAGEMENT TOOLS"), card);
+    window.scrollTo(0, 0);
+  }
+  async function renderManager() {
+    show("manager");
+    const mb = $("manager-back"); mb.querySelector("span").textContent = "Back"; mb.dataset.to = "tools";
     if (!isManager()) { planMsg("manager", "This screen is for managers."); return; }
     planMsg("manager", "Loading…");
     if (!(await planReady("manager"))) return;
@@ -1461,9 +1475,7 @@
         zc.append(row);
       }
       const h = el("h2", "", "ZONE CONTROL");
-      const ac = el("button", "plan-row stack manage-accts", ""); ac.type = "button"; ac.append(el("strong", "", "MANAGE ACCOUNTS"), el("small", "", "SUSPEND OR REMOVE AN ACCOUNT"));
-      ac.addEventListener("click", renderAccounts);
-      box.replaceChildren(h, sc, mc, zc, ac);
+      box.replaceChildren(h, sc, mc, zc);
       Z.drawMap(mapBox, dots, Z.ZONES);
     } catch (e) { planMsg("manager", e.message || "Something went wrong.", "Try again", renderManager); }
   }
@@ -1528,7 +1540,7 @@
     }
     box.replaceChildren(...kids);
   }
-  function openView(name) { if (name === "plan") renderPlan(); else if (name === "nearby") renderNearby(); else if (name === "manager") renderManager(); else if (name === "hall") { applyHallTheme(); show("hall"); renderHall(); } }
+  function openView(name) { if (name === "plan") renderPlan(); else if (name === "nearby") renderNearby(); else if (name === "manager") renderTools(); else if (name === "hall") { applyHallTheme(); show("hall"); renderHall(); } }
 
   /**
    * At sync: asks for the POI photos (from the camera roll), shrinks them, groups them by the day they were taken,
@@ -4636,11 +4648,11 @@
     setTimeout(() => TN.account.touch(appVer(), true), 4000);
     document.addEventListener("visibilitychange", () => TN.account.touch(appVer()));   // it sends at most once every 5 minutes
     $("plan-btn").addEventListener("click", () => { setDrawer(false); renderPlan(); });
-    $("zone-btn").addEventListener("click", () => { setDrawer(false); renderManager(); });
+    $("zone-btn").addEventListener("click", () => { setDrawer(false); renderTools(); });
     $("nearby-btn").addEventListener("click", () => { setDrawer(false); renderNearby(); });
     $("nearby-back").addEventListener("click", () => show("areas"));
     $("plan-back").addEventListener("click", () => { show("areas"); setDrawer(true); });
-    $("manager-back").addEventListener("click", () => { if ($("manager-back").dataset.to === "scout") renderManager(); else { show("areas"); setDrawer(true); } });
+    $("manager-back").addEventListener("click", () => { const to = $("manager-back").dataset.to; if (to === "scout") renderManager(); else if (to === "tools") renderTools(); else { show("areas"); setDrawer(true); } });
     const showZoneBtn = () => { $("zone-btn").hidden = !isManager(); $("nearby-btn").hidden = isManager(); };
     document.addEventListener("tn-drawer-open", showZoneBtn);
     showZoneBtn();

@@ -855,7 +855,7 @@
     notice("Payment received", lines, null, () => { setDrawer(true); setTimeout(glowChip, 450); });
   }
   // A payment that took too long is remembered on this phone. When the credits show up later (even hours after), the same pop-up appears.
-  const PENDING_KEY = "tn-pay-pending", PENDING_DAYS = 7, PENDING_POLL_MS = 10 * 60 * 1000;
+  const PENDING_KEY = "tn-pay-pending", PENDING_DAYS = 7, PENDING_POLL_MS = 60 * 60 * 1000;
   const readPending = () => { try { const p = JSON.parse(localStorage.getItem(PENDING_KEY) || "null"); return p && typeof p.before === "number" && p.at ? p : null; } catch (e) { return null; } };
   const clearPending = () => { try { localStorage.removeItem(PENDING_KEY); } catch (e) { /* ignore */ } };
   let pendingBusy = false;
@@ -4603,7 +4603,12 @@
     window.addEventListener("online", billingSync);
     window.addEventListener("online", () => setTimeout(checkPending, 1500));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(checkPending, 500); });
-    setInterval(() => { const p = readPending(); if (p && Date.now() - p.at < PENDING_POLL_MS) checkPending(); }, 30000);
+    let lastPoll = 0;   // a waiting payment: every 5 seconds for the first 2 minutes, then every 30 seconds up to an hour (the week-long catch-up happens when the app or menu opens)
+    setInterval(() => {
+      const p = readPending(); if (!p) return;
+      const age = Date.now() - p.at;
+      if (age < PENDING_POLL_MS && Date.now() - lastPoll >= (age < 120000 ? 4500 : 29500)) { lastPoll = Date.now(); checkPending(); }
+    }, 5000);
     paintCredits();
     if (/[?&]paid=1\b/.test(location.search)) paymentReturn(); else { setTimeout(billingSync, 2500); setTimeout(checkPending, 4500); }
     TN.account.trackActive(document);

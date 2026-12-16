@@ -842,10 +842,27 @@
     }
     closeSheet();
     const s = await creditsState(), added = after - before, left = Math.max(0, s.left);
-    const msg = added > 0
-      ? `You've added ${added} ${added === 1 ? "trail" : "trails"}! You now have ${left} trail ${left === 1 ? "credit" : "credits"}. Enjoy exploring!`
-      : "Your trail credits will show up in a moment. Enjoy exploring!";
-    notice("Payment received", msg, null, () => setDrawer(true));
+    if (added > 0) notice("Payment received", `You've added ${added} ${added === 1 ? "trail" : "trails"}! You now have ${left} trail ${left === 1 ? "credit" : "credits"}. Enjoy exploring!`, null, () => { setDrawer(true); setTimeout(glowChip, 450); });
+    else notice("Still processing your payment", "We haven't had confirmation of your payment yet. Your trail credits will show up here as soon as it's confirmed.");
+  }
+  /** One glowing line runs once around the credits chip (same layered glow as the topo lines) to show the new number. */
+  function glowChip() {
+    const chip = $("credits-chip"); if (!chip || chip.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    chip.querySelector(".chip-glow")?.remove();
+    const r = chip.getBoundingClientRect(), pad = 7, W = r.width + pad * 2, H = r.height + pad * 2, NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "chip-glow"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.style.cssText = `width:${W}px;height:${H}px;left:${-pad}px;top:${-pad}px`;
+    const mk = (w, op) => {
+      const rc = document.createElementNS(NS, "rect");
+      rc.setAttribute("x", pad - 3); rc.setAttribute("y", pad - 3); rc.setAttribute("width", r.width + 6); rc.setAttribute("height", r.height + 6); rc.setAttribute("rx", (r.height + 6) / 2);
+      rc.setAttribute("pathLength", "100"); rc.setAttribute("fill", "none"); rc.setAttribute("stroke", "currentColor"); rc.setAttribute("stroke-width", w); rc.setAttribute("stroke-opacity", op); rc.setAttribute("stroke-linecap", "round");
+      return rc;
+    };
+    [14, 12, 10, 8, 6, 4].forEach((w) => svg.append(mk(w, 0.05)));
+    svg.append(mk(2, 0.85));
+    chip.append(svg);
+    setTimeout(() => svg.remove(), 3000);
   }
   async function startRegistration() {
     show("plan"); planMsg("plan", "Loading…");

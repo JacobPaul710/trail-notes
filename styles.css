@@ -867,7 +867,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 html.drawer-open, html.drawer-open body { overflow: hidden; overscroll-behavior: none; }
 #scrim { touch-action: none; }
 
-#admin-btn { border-left: 4px solid color-mix(in srgb, var(--bug-c) 65%, var(--line)); }
+#admin-btn.admin-faint { background: none; border: 0; padding: 6px 14px; font: inherit; font-size: 11px; color: var(--muted); opacity: .1; cursor: pointer; }
+#admin-btn.admin-faint:active { opacity: .5; }
 
 .faq-search { width: 100%; box-sizing: border-box; min-height: 46px; margin: 10px 0 14px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--btn-line, var(--line)); background: var(--card); color: var(--text); font: inherit; font-size: 16px; }
 .faq-topic { margin: 18px 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: left; }
@@ -1017,3 +1018,11 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 .hall-actions { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: 100%; max-width: 280px; margin: 16px auto; }
 .hall-actions .hall-btn { width: 100%; }
 .hall-form .hall-btn { width: 100%; }
+
+/* the line that runs once around the credits chip after a purchase */
+.credits-chip { position: relative; }
+.chip-glow { position: absolute; pointer-events: none; overflow: visible; color: var(--title, #fff); }
+.chip-glow rect { stroke-dasharray: 100; stroke-dashoffset: 100; animation: chipTrace 1.6s ease-in-out forwards; }
+.chip-glow { animation: chipFade .6s ease-out 1.9s forwards; }
+@keyframes chipTrace { to { stroke-dashoffset: 0; } }
+@keyframes chipFade { to { opacity: 0; } }

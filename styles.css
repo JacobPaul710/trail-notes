@@ -1022,8 +1022,8 @@ body:has(.auth-welcome) .toast { z-index: 410; }
 /* the line that runs once around the credits chip after a purchase */
 .credits-chip { position: relative; }
 .chip-glow { position: absolute; pointer-events: none; overflow: visible; color: var(--title, #fff); }
-.chip-glow rect { stroke-dasharray: 100; stroke-dashoffset: 100; animation: chipTrace 1.6s ease-in-out forwards; }
-.chip-glow { animation: chipFlash .9s ease-out 1.6s forwards; }   /* the line is done: one bright pulse, then it fades away completely */
+.chip-glow rect { stroke-dasharray: 100; stroke-dashoffset: 100; animation: chipTrace 3s ease-in-out forwards; }
+.chip-glow { animation: chipFlash 1.2s ease-out 3s forwards; }   /* the line is done: one bright pulse, then it fades away completely */
 @keyframes chipTrace { to { stroke-dashoffset: 0; } }
 @keyframes chipFlash {
   0% { opacity: 1; filter: none; }

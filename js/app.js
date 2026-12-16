@@ -471,7 +471,7 @@
 
 
   // ---------- Hall of Scouts (team leaderboard) ----------
-  const hall = { tab: "longest", scouts: [], mine: null, open: null };
+  const hall = { tab: "day", scouts: [], mine: null, open: null };
   const HALL_THEMES = [["app", "Trail Notes"], ["mmorpg", "MMORPG"], ["trail", "Oregon Trail"], ["arcade", "Arcade"], ["custom", "Custom"]];
   window.TN = window.TN || {}; TN.hallEditor = () => hallCustomEditor();
   const HALL_FONTS = [["Courier New", '"Courier New", ui-monospace, monospace'], ["Arcade (bold mono)", 'ui-monospace, "SF Mono", Menlo, monospace'], ["Clean sans", 'system-ui, -apple-system, "Segoe UI", sans-serif'], ["Rounded", '"Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif'], ["Serif", 'Georgia, "Times New Roman", serif'], ["Typewriter", '"American Typewriter", "Courier New", monospace'], ["Impact", 'Impact, "Arial Black", sans-serif']];
